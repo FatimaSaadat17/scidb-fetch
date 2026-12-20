@@ -7,6 +7,23 @@
 Download selected Science Data Bank files by DOI, dataset ID or detail URL.
 Requires Python 3.12+ and uses requests and tqdm.
 
+## Install the package
+
+To try a local build without publishing, run these commands from the
+project root in a Python 3.12+ virtual environment.
+
+```sh
+python -m pip install build twine
+python -m build
+python -m twine check --strict dist/*
+python -m pip install dist/scidb_fetch-0.1.0-py3-none-any.whl
+scidb-fetch --help
+```
+
+After publication, install with `python -m pip install scidb-fetch` or
+`%pip install scidb-fetch` in Colab. With the package installed, skip
+step 1 of either walkthrough. See [the PyPI overview](PYPI.md) for a short example.
+
 ## First download · RCLD
 
 Choose **one** route. [On your Mac](#on-your-mac) saves to this project.
