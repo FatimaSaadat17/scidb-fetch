@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scidb-fetch"
+version = "0.1.0"
+description = "Stream selected Science Data Bank files to local storage"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = ["requests>=2.28", "tqdm>=4.64"]
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.scripts]
+scidb-fetch = "scidb_fetch.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
