@@ -1,4 +1,8 @@
-# scidb-fetch
+<p align="center">
+  <img src="assets/logo.png" width="128" alt="Purple butterfly with a download arrow">
+</p>
+
+<h1 align="center">scidb-fetch</h1>
 
 Stream selected files from Science Data Bank to local storage. Requires Python
 3.12+ and uses only requests and tqdm at runtime.
