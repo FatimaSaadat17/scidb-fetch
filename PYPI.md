@@ -4,9 +4,9 @@ Download selected files from [Science Data Bank](https://www.scidb.cn/)
 by DOI, dataset ID or detail URL. This independent Python package includes
 a command-line tool, progress bars, resumable transfers and optional extraction.
 
-## Install
+## Install from PyPI
 
-Use Python 3.12 or newer.
+For a published release, run this command in a Python 3.12+ environment.
 
 ```sh
 python -m pip install scidb-fetch
@@ -14,17 +14,18 @@ python -m pip install scidb-fetch
 
 In a Google Colab cell, use `%pip install scidb-fetch`.
 
-## Try the CLI
+## Download from the terminal
 
-List files without downloading their contents. Each row shows a relative
-path, size in bytes and file ID.
+First, preview the dataset. This command shows each file’s path, size in
+bytes and ID without downloading the files.
 
 ```sh
 scidb-fetch 10.57760/sciencedb.32459 --list
 ```
 
-Download one archive from [RCLD](https://doi.org/10.57760/sciencedb.32459)
-to the local `data` directory. Version V2 is about 546 MiB.
+If the listing includes `RCLD.rar`, run the next command to save it in
+a folder called `data` inside your current directory. The [RCLD V2
+archive](https://doi.org/10.57760/sciencedb.32459) is about 546 MiB.
 
 ```sh
 scidb-fetch 10.57760/sciencedb.32459 --file RCLD.rar --out ./data
@@ -34,7 +35,7 @@ Repeat `--file` for multiple paths. Omitting it downloads **all files**.
 Use `--extract` to unpack and add `--cleanup` to delete an archive only
 after successful extraction.
 
-## Use Python
+## Download from Python
 
 ```python
 from scidb_fetch import fetch, list_files
@@ -47,8 +48,10 @@ paths = fetch(dataset, files=["RCLD.rar"], out_dir="./data", extract=False)
 print(paths)
 ```
 
-Python defaults to `extract=True` and `cleanup=False`. ZIP, TAR, TAR.GZ,
-TGZ and RAR unpack into a sibling `<archive>.extracted` directory.
+The example uses `extract=False` to keep the download as an archive.
+By default, Python extracts the files and keeps the original archive.
+ZIP, TAR, TAR.GZ, TGZ and RAR files unpack into a folder named
+`<archive>.extracted` beside the archive.
 RAR extraction requires the external `unrar` executable. In Colab run
 `!apt-get install -y unrar`. Only extract trusted archives.
 
