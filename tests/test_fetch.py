@@ -137,3 +137,63 @@ def test_reject_unsafe_name(http, tmp_path):
     http[1].return_value = response([row("../escape")])
     with pytest.raises(FetchError, match="Invalid file name"):
         fetch("abc", out_dir=tmp_path)
+
+
+def doi_response(url):
+    r = response()
+    r.json.return_value = {"values": [{"type": "URL", "data": {"value": url}}]}
+    return r
+
+
+@pytest.mark.parametrize("prefix", ["", "https://doi.org/", "doi: "])
+def test_doi_listing(http, prefix):
+    get, post = http
+    get.side_effect = [
+        doi_response("https://www.scidb.cn/detail?dataSetId=abc"),
+        get.return_value,
+    ]
+    files = list_files(prefix + "10.57760/sciencedb.32459", token="private")
+    lookup, versions = get.call_args_list
+    assert lookup.args == ("https://doi.org/api/handles/10.57760/sciencedb.32459",)
+    assert "headers" not in lookup.kwargs
+    assert versions.kwargs["params"] == {"dataSetId": "abc"}
+    assert files[0].name == "a.zip"
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        requests.Timeout(),
+        response(),
+        doi_response("https://example.org/?dataSetId=abc"),
+    ],
+)
+def test_unresolved_doi(http, result):
+    get, post = http
+    get.side_effect = [result]
+    with pytest.raises(FetchError, match="dataSetId"):
+        list_files("10.57760/sciencedb.32459")
+    post.assert_not_called()
+
+
+def test_cli_doi_download(http, monkeypatch, tmp_path):
+    get, post = http
+    get.side_effect = [
+        doi_response("https://www.scidb.cn/detail?dataSetId=abc&version=V2"),
+        response(),
+    ]
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "scidb-fetch",
+            "10.57760/sciencedb.32459",
+            "--file",
+            "a.zip",
+            "--out",
+            str(tmp_path),
+        ],
+    )
+    main()
+    assert post.call_args.kwargs["json"]["version"] == "V2"
+    assert (tmp_path / "a.zip").read_bytes() == b"abc"

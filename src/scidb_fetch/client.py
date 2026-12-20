@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass
 from typing import Any
-from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
 import requests
 
@@ -76,8 +76,48 @@ def safe_name(name: str) -> str:
     return name
 
 
+def _resolve_doi(doi: str) -> str:
+    """Look up the registered URL without forwarding credentials or following it."""
+    try:
+        with requests.get(
+            "https://doi.org/api/handles/" + quote(doi),
+            params={"type": "URL"},
+            timeout=30,
+        ) as response:
+            response.raise_for_status()
+            for record in response.json()["values"]:
+                if record["type"] != "URL":
+                    continue
+                url = record["data"]["value"]
+                parts = urlsplit(url)
+                if parts.hostname in {
+                    "www.scidb.cn",
+                    "scidb.cn",
+                } and "dataSetId" in parse_qs(parts.query):
+                    return url
+    except (
+        requests.RequestException,
+        KeyError,
+        TypeError,
+        ValueError,
+        AttributeError,
+    ) as exc:
+        raise FetchError(
+            "Could not resolve DOI. Check its spelling or use the ScienceDB dataSetId."
+        ) from exc
+    raise FetchError(
+        "DOI has no ScienceDB detail URL. Use the dataSetId from scidb.cn."
+    )
+
+
 def list_files(dataset_id: str, token: str | None = None) -> list[File]:
-    """List files in the latest numbered version, or the version in a detail URL."""
+    """List files by DOI, dataset ID or versioned ScienceDB detail URL."""
+    dataset_id = dataset_id.strip()
+    match = re.fullmatch(
+        r"(?:https?://(?:dx\.)?doi\.org/|doi:\s*)?(10\.\d{4,9}/\S+)", dataset_id, re.I
+    )
+    if match:
+        dataset_id = _resolve_doi(match[1])
     version = None
     if "://" in dataset_id:
         parts = urlsplit(dataset_id)
@@ -90,7 +130,7 @@ def list_files(dataset_id: str, token: str | None = None) -> list[File]:
         dataset_id = query["dataSetId"][0]
         version = query.get("version", [None])[0]
     if not re.fullmatch(r"[\w-]+", dataset_id):
-        raise ValueError("Expected a dataSetId or scidb.cn detail URL")
+        raise ValueError("Expected a DOI, dataSetId or scidb.cn detail URL")
     try:
         if not version:
             versions = _query(
