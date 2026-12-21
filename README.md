@@ -18,6 +18,16 @@ The examples use [RCLD](https://doi.org/10.57760/sciencedb.32459), a landslide
 image dataset. Version 2 contains one archive, `RCLD.rar` (546 MiB). You can
 download and verify it without installing a RAR extractor.
 
+## Install the GitHub release
+
+With a Python 3.12+ virtual environment active, run these commands from any
+folder. If you use this method, skip the local installation in step 1.
+
+```sh
+python -m pip install "https://github.com/FatimaSaadat17/scidb-fetch/releases/download/v1.0.0/scidb_fetch-1.0.0-py3-none-any.whl"
+scidb-fetch --help
+```
+
 ## Colab quickstart
 
 If you already installed the package in Colab and mounted Drive, run this
@@ -293,7 +303,7 @@ If you have a built wheel, you can install it instead. Replace the path
 below with the actual location of your `.whl` file.
 
 ```sh
-python -m pip install "$HOME/Desktop/Projects/scidb-fetch/dist/scidb_fetch-0.1.0-py3-none-any.whl"
+python -m pip install "$HOME/Desktop/Projects/scidb-fetch/dist/scidb_fetch-1.0.0-py3-none-any.whl"
 ```
 
 ## Development and packaging

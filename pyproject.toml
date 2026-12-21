@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "scidb-fetch"
-version = "0.1.0"
+version = "1.0.0"
 description = "Download and extract Science Data Bank datasets by DOI or ID with resumable transfers"
 readme = "PYPI.md"
 keywords = ["sciencedb", "scidb.cn", "datasets", "doi", "download"]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 5 - Production/Stable",
     "Environment :: Console",
     "Intended Audience :: Science/Research",
     "Programming Language :: Python :: 3 :: Only",

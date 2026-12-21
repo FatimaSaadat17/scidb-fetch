@@ -4,15 +4,19 @@ Download selected files from [Science Data Bank](https://www.scidb.cn/)
 by DOI, dataset ID or detail URL. This independent Python package includes
 a command-line tool, progress bars, resumable transfers and optional extraction.
 
-## Install from PyPI
+## Install v1.0.0 from GitHub
 
-For a published release, run this command in a Python 3.12+ environment.
+Run this command in a Python 3.12+ environment.
 
 ```sh
-python -m pip install scidb-fetch
+python -m pip install "https://github.com/FatimaSaadat17/scidb-fetch/releases/download/v1.0.0/scidb_fetch-1.0.0-py3-none-any.whl"
 ```
 
-In a Google Colab cell, use `%pip install scidb-fetch`.
+In Google Colab, run the following in a code cell.
+
+```python
+%pip install "https://github.com/FatimaSaadat17/scidb-fetch/releases/download/v1.0.0/scidb_fetch-1.0.0-py3-none-any.whl"
+```
 
 ## Download from the terminal
 
