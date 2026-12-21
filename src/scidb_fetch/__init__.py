@@ -1,4 +1,4 @@
-"""Download selected Science Data Bank files."""
+"""Download selected Science Data Bank and Zenodo files."""
 
 from collections.abc import Iterable
 from pathlib import Path
@@ -8,7 +8,9 @@ from .client import File, FetchError, download_url as _url, list_files, safe_nam
 from .downloader import download
 from .extractor import extract_archive
 
-__all__ = ["fetch", "list_files", "File", "FetchError"]
+_DRIVE_MOUNT = Path("/content/drive")
+
+__all__ = ["fetch", "fetch_to_drive", "list_files", "File", "FetchError"]
 
 
 def fetch(
@@ -56,3 +58,33 @@ def fetch(
         path = download(item, Path(out_dir), token)
         results.append(extract_archive(path, cleanup) if extract else path)
     return results
+
+
+def fetch_to_drive(
+    dataset_id: str,
+    files: Iterable[str] | None = None,
+    folder: str = "scidb-fetch",
+    extract: bool = True,
+    cleanup: bool = False,
+    token: str | None = None,
+) -> list[Path]:
+    """Mount Google Drive in Colab and stream files into a folder under My Drive."""
+    if Path(folder).is_absolute() or ".." in Path(folder).parts:
+        raise ValueError("Use a relative folder inside My Drive")
+    try:
+        from google.colab import drive
+    except ImportError as exc:
+        raise FetchError(
+            "fetch_to_drive requires Google Colab. Use fetch with out_dir locally."
+        ) from exc
+    mount = _DRIVE_MOUNT
+    drive.mount(str(mount))
+    root = mount / "MyDrive"
+    if not root.is_dir():
+        raise FetchError(
+            "Google Drive is not mounted. Check the Colab authorization prompt."
+        )
+    target = root / folder
+    if not target.resolve().is_relative_to(root.resolve()):
+        raise ValueError("Folder must stay inside My Drive")
+    return fetch(dataset_id, files, target, extract, cleanup, token)

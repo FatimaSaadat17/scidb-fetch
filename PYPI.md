@@ -1,24 +1,39 @@
 # scidb-fetch
 
-Download selected files from [Science Data Bank](https://www.scidb.cn/)
+Download selected files from [Science Data Bank](https://www.scidb.cn/) and public [Zenodo](https://zenodo.org/) records
 by DOI, dataset ID or detail URL. This independent Python package includes
 a command-line tool, progress bars, resumable transfers and optional extraction.
 
-## Install v1.0.0 from GitHub
+## Install
 
-Run this command in a Python 3.12+ environment.
+With Python 3.12 or newer, install the v1.1.0 wheel from the folder where
+you saved it.
 
 ```sh
-python -m pip install "https://github.com/FatimaSaadat17/scidb-fetch/releases/download/v1.0.0/scidb_fetch-1.0.0-py3-none-any.whl"
+python -m pip install scidb_fetch-1.1.0-py3-none-any.whl
 ```
 
-In Google Colab, run the following in a code cell.
+## Zenodo on your computer or Google Drive
+
+Use a Zenodo DOI, record URL or an ID prefixed with `zenodo:`.
+
+```sh
+scidb-fetch zenodo:2547339 --list
+scidb-fetch 10.5281/zenodo.2547339 --file FDMentor_FAIR_Data.pdf --out ./data/zenodo/2547339
+```
+
+In Google Colab, install the wheel in the runtime and run this cell.
+Approve the mount prompt to save the file under **My Drive → Zenodo → 2547339**.
 
 ```python
-%pip install "https://github.com/FatimaSaadat17/scidb-fetch/releases/download/v1.0.0/scidb_fetch-1.0.0-py3-none-any.whl"
+from scidb_fetch import fetch_to_drive
+
+paths = fetch_to_drive("zenodo:2547339", files=["FDMentor_FAIR_Data.pdf"],
+                       folder="Zenodo/2547339", extract=False)
+print(paths[0])
 ```
 
-## Download from the terminal
+## ScienceDB from the terminal
 
 First, preview the dataset. This command shows each file’s path, size in
 bytes and ID without downloading the files.
@@ -65,8 +80,8 @@ RAR extraction requires the external `unrar` executable. In Colab run
   ignores HTTP Range requests causes a restart. Existing files of the
   listed size are reused without checksum verification. Use a separate
   directory for each dataset version.
-- The default is the highest numbered version. To pin a version, use
+- ScienceDB selects the highest numbered version. To pin a version, use
   a detail URL as in the Python example.
-- DOI resolution requires a registered ScienceDB URL with a `dataSetId`.
+- ScienceDB DOI resolution requires a registered ScienceDB URL with a `dataSetId`.
   If resolution fails, use that ID directly. Restricted datasets may
   require permission from the provider.

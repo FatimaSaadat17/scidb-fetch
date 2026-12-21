@@ -1,28 +1,16 @@
-"""Resolve Science Data Bank versions and paginated directory listings."""
+"""Route dataset identifiers and resolve Science Data Bank file listings."""
 
 import re
-from dataclasses import dataclass
 from typing import Any
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
 import requests
 
+from ._common import FetchError, File, safe_name
+from . import zenodo
+
 API = "https://www.scidb.cn/api"
 PAGE = 100
-
-
-class FetchError(RuntimeError):
-    """Metadata, transfer or extraction failed."""
-
-
-@dataclass(frozen=True)
-class File:
-    """A dataset-relative name, identifier, byte count and source URL."""
-
-    name: str
-    file_id: str | None
-    size: int | None
-    url: str
 
 
 def download_url(file_id: str) -> str:
@@ -65,17 +53,6 @@ def _query(route: str, token: str | None, **kwargs: Any) -> Any:
     return body["data"]
 
 
-def safe_name(name: str) -> str:
-    """Validate a single filename supplied by the service."""
-    if (
-        not isinstance(name, str)
-        or name in ("", ".", "..")
-        or any(c in name for c in "/\\\0:")
-    ):
-        raise FetchError(f"Invalid file name: {name!r}")
-    return name
-
-
 def _resolve_doi(doi: str) -> str:
     """Look up the registered URL without forwarding credentials or following it."""
     try:
@@ -111,11 +88,14 @@ def _resolve_doi(doi: str) -> str:
 
 
 def list_files(dataset_id: str, token: str | None = None) -> list[File]:
-    """List files by DOI, dataset ID or versioned ScienceDB detail URL."""
+    """List ScienceDB or public Zenodo files by DOI, record URL or ID."""
     dataset_id = dataset_id.strip()
     match = re.fullmatch(
         r"(?:https?://(?:dx\.)?doi\.org/|doi:\s*)?(10\.\d{4,9}/\S+)", dataset_id, re.I
     )
+    record = zenodo.record_id(match[1] if match else dataset_id)
+    if record:
+        return zenodo.list_files(record)
     if match:
         dataset_id = _resolve_doi(match[1])
     version = None
@@ -126,7 +106,7 @@ def list_files(dataset_id: str, token: str | None = None) -> list[File]:
             parts.hostname not in {"www.scidb.cn", "scidb.cn"}
             or "dataSetId" not in query
         ):
-            raise ValueError("Expected a scidb.cn detail URL with dataSetId")
+            raise ValueError("Expected a ScienceDB detail URL or Zenodo record URL")
         dataset_id = query["dataSetId"][0]
         version = query.get("version", [None])[0]
     if not re.fullmatch(r"[\w-]+", dataset_id):

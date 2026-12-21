@@ -11,7 +11,9 @@ from . import fetch, list_files
 def main() -> None:
     parser = argparse.ArgumentParser(prog="scidb-fetch", description=__doc__)
     parser.add_argument(
-        "dataset_id", nargs="?", help="ScienceDB DOI, DOI link, dataSetId or detail URL"
+        "dataset_id",
+        nargs="?",
+        help="ScienceDB or Zenodo DOI, record URL, ScienceDB dataSetId or zenodo:ID",
     )
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--list", action="store_true")

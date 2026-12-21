@@ -4,40 +4,95 @@
 
 <h1 align="center">scidb-fetch</h1>
 
-Download files from [Science Data Bank](https://www.scidb.cn/) using a DOI,
-dataset ID or dataset link. You can preview the file list, choose what to
+Download files from [Science Data Bank](https://www.scidb.cn/) or public
+[Zenodo](https://zenodo.org/) records by DOI, record URL or ID. You can preview the file list, choose what to
 download and resume an interrupted transfer.
 
 **Requires Python 3.12 or newer.** Choose where you want to save your files.
 
+- [Try Zenodo locally or in Colab](#try-zenodo) — download a small PDF before trying a large dataset.
 - [On your Mac](#download-on-your-mac) — use Terminal to save files locally.
 - [In Google Drive](#download-to-google-drive-with-colab) — use a Colab notebook to download directly to Drive.
 - [In a Python script or notebook](#use-the-python-api) — use an existing installation.
 
-The examples use [RCLD](https://doi.org/10.57760/sciencedb.32459), a landslide
+The ScienceDB examples use [RCLD](https://doi.org/10.57760/sciencedb.32459), a landslide
 image dataset. Version 2 contains one archive, `RCLD.rar` (546 MiB). You can
 download and verify it without installing a RAR extractor.
 
-## Install the GitHub release
+## Install v1.1.0
 
-With a Python 3.12+ virtual environment active, run these commands from any
-folder. If you use this method, skip the local installation in step 1.
+Zenodo support requires v1.1.0. If you installed v1.0.0, activate that
+environment first. Run these commands from the folder containing
+`pyproject.toml` with Python 3.12 or newer.
 
 ```sh
-python -m pip install "https://github.com/FatimaSaadat17/scidb-fetch/releases/download/v1.0.0/scidb_fetch-1.0.0-py3-none-any.whl"
-scidb-fetch --help
+python -m pip install --upgrade .
+python -m pip show scidb-fetch
 ```
 
-## Colab quickstart
+Check that the version is **1.1.0**. If you need a new environment, follow
+[the Mac setup](#1-set-up-your-terminal). For a prebuilt wheel, see
+[Install from another folder](#install-from-another-folder).
 
-If you already installed the package in Colab and mounted Drive, run this
-cell to save the V2 archive. Otherwise, follow the [full Colab setup](#download-to-google-drive-with-colab).
+## Try Zenodo
+
+### Local download
+
+Preview [record 2547339](https://zenodo.org/records/2547339) and download
+only its PDF. The second command saves 374,525 bytes to
+`./data/zenodo/2547339/FDMentor_FAIR_Data.pdf`.
+
+```sh
+scidb-fetch 10.5281/zenodo.2547339 --list
+scidb-fetch zenodo:2547339 --file "FDMentor_FAIR_Data.pdf" --out ./data/zenodo/2547339
+```
+
+In Python, the same commands look like this.
 
 ```python
-from scidb_fetch import fetch
-dataset = "https://www.scidb.cn/detail?dataSetId=15748f2b0c16481899953f71e2665ca1&version=V2"
-paths = fetch(dataset, files=["RCLD.rar"], out_dir="/content/drive/MyDrive/scidb-fetch-test", extract=False)
+from scidb_fetch import fetch, list_files
+
+record = "https://zenodo.org/records/2547339"
+for item in list_files(record):
+    print(item.name, item.size)
+paths = fetch(record, files=["FDMentor_FAIR_Data.pdf"], out_dir="./data/zenodo/2547339", extract=False)
+print(paths[0])
 ```
+
+### Save to Google Drive
+
+Open [Colab](https://colab.research.google.com/), choose **File → Upload notebook**
+and select [examples/zenodo-drive.ipynb](examples/zenodo-drive.ipynb).
+Run each cell in order. The first cell accepts the v1.1.0 wheel from
+`dist/`. If you don't have a wheel, [build it](#development-and-packaging)
+or follow the [source installation steps](#download-to-google-drive-with-colab).
+
+If v1.1.0 is already installed in Colab, run this cell directly.
+
+```python
+from scidb_fetch import fetch_to_drive
+
+paths = fetch_to_drive(
+    "10.5281/zenodo.2547339",
+    files=["FDMentor_FAIR_Data.pdf"],
+    folder="Research/Zenodo/2547339",
+    extract=False,
+)
+print(paths[0])
+```
+
+Approve the Google Drive prompt. The file streams into **My Drive →
+Research → Zenodo → 2547339**. The helper mounts Drive at `/content/drive`.
+Use a folder relative to My Drive. For an existing custom mount, use
+`fetch(..., out_dir="/your/mount/folder")`. Both functions accept
+ScienceDB and Zenodo inputs. Use a separate folder per record and version
+to avoid reusing files that share a name and size.
+
+Zenodo accepts `10.5281/zenodo.2547339`, the corresponding DOI link,
+a record URL or `zenodo:2547339`. For compatibility, bare IDs still select
+ScienceDB. Zenodo may redirect an all-versions DOI to the latest record.
+Use a version-specific DOI for reproducible results. Only public Zenodo
+files are supported. ScienceDB credentials stay on ScienceDB hosts.
 
 ## Download on your Mac
 
@@ -228,7 +283,7 @@ paths = fetch(dataset, files=["RCLD.rar"], out_dir="./data", extract=False)
 print(paths[0])
 ```
 
-## Choose another dataset
+## Choose another ScienceDB dataset
 
 Replace the first argument to `scidb-fetch` or the Python variable `dataset`
 with any of these inputs. Quote URLs in Terminal so the shell keeps the
@@ -303,7 +358,7 @@ If you have a built wheel, you can install it instead. Replace the path
 below with the actual location of your `.whl` file.
 
 ```sh
-python -m pip install "$HOME/Desktop/Projects/scidb-fetch/dist/scidb_fetch-1.0.0-py3-none-any.whl"
+python -m pip install "$HOME/Desktop/Projects/scidb-fetch/dist/scidb_fetch-1.1.0-py3-none-any.whl"
 ```
 
 ## Development and packaging
