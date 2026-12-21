@@ -6,11 +6,10 @@ a command-line tool, progress bars, resumable transfers and optional extraction.
 
 ## Install
 
-With Python 3.12 or newer, install the v1.1.0 wheel from the folder where
-you saved it.
+Use Python 3.12 or newer.
 
 ```sh
-python -m pip install scidb_fetch-1.1.0-py3-none-any.whl
+python -m pip install scidb-fetch
 ```
 
 ## Zenodo on your computer or Google Drive
@@ -22,7 +21,7 @@ scidb-fetch zenodo:2547339 --list
 scidb-fetch 10.5281/zenodo.2547339 --file FDMentor_FAIR_Data.pdf --out ./data/zenodo/2547339
 ```
 
-In Google Colab, install the wheel in the runtime and run this cell.
+In Google Colab, run `%pip install scidb-fetch` in a cell first.
 Approve the mount prompt to save the file under **My Drive → Zenodo → 2547339**.
 
 ```python

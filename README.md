@@ -19,20 +19,18 @@ The ScienceDB examples use [RCLD](https://doi.org/10.57760/sciencedb.32459), a l
 image dataset. Version 2 contains one archive, `RCLD.rar` (546 MiB). You can
 download and verify it without installing a RAR extractor.
 
-## Install v1.1.0
+## Install
 
-Zenodo support requires v1.1.0. If you installed v1.0.0, activate that
-environment first. Run these commands from the folder containing
-`pyproject.toml` with Python 3.12 or newer.
+With Python 3.12 or newer, run this in your virtual environment.
 
 ```sh
-python -m pip install --upgrade .
-python -m pip show scidb-fetch
+python -m pip install --upgrade scidb-fetch
+scidb-fetch --help
 ```
 
-Check that the version is **1.1.0**. If you need a new environment, follow
-[the Mac setup](#1-set-up-your-terminal). For a prebuilt wheel, see
-[Install from another folder](#install-from-another-folder).
+In Colab, run `%pip install --upgrade scidb-fetch` in a code cell.
+Zenodo support requires version 1.1.0 or newer.
+To install from a local checkout or wheel, see [Install from another folder](#install-from-another-folder).
 
 ## Try Zenodo
 
@@ -63,9 +61,7 @@ print(paths[0])
 
 Open [Colab](https://colab.research.google.com/), choose **File → Upload notebook**
 and select [examples/zenodo-drive.ipynb](examples/zenodo-drive.ipynb).
-Run each cell in order. The first cell accepts the v1.1.0 wheel from
-`dist/`. If you don't have a wheel, [build it](#development-and-packaging)
-or follow the [source installation steps](#download-to-google-drive-with-colab).
+Run each cell in order. The first cell installs the package from PyPI.
 
 If v1.1.0 is already installed in Colab, run this cell directly.
 
@@ -106,15 +102,14 @@ source myvenv/bin/activate
 scidb-fetch --help
 ```
 
-**First time here?** Open the `scidb-fetch` folder in VS Code and choose
-**Terminal → New Terminal**. Run `ls` and check that you see `pyproject.toml`.
-Then run these commands. If you use Python 3.12, replace `python3.13` with
+**First time here?** Open Terminal in the folder where you want to work.
+Run these commands to create a virtual environment and install the package. If you use Python 3.12, replace `python3.13` with
 `python3.12`.
 
 ```sh
 python3.13 -m venv .venv
 source .venv/bin/activate
-python -m pip install .
+python -m pip install scidb-fetch
 scidb-fetch --help
 ```
 
@@ -177,34 +172,16 @@ or follow [Extract an archive](#extract-an-archive).
 
 ## Download to Google Drive with Colab
 
-Colab runs on a separate computer. You'll upload the small **package** once
-per runtime. Colab then downloads the **dataset** directly from ScienceDB
-to your mounted Drive. Your Mac's partial downloads stay on your Mac.
+### 1. Open a notebook
 
-### 1. Prepare the installer on your Mac
-
-Open Terminal in the project folder containing `pyproject.toml`. Run these
-commands to create a ZIP containing the package source and its metadata.
-
-```sh
-mkdir -p data
-zip data/scidb-fetch-source.zip pyproject.toml PYPI.md README.md src/scidb_fetch/*.py
-```
+Open a [new Colab notebook](https://colab.research.google.com/#create=true)
+with Python 3.12 or newer. Run each block in a separate cell with
+**Shift+Enter**. Colab downloads directly to your mounted Drive.
 
 ### 2. Install the package in Colab
 
-Open a [new Colab notebook](https://colab.research.google.com/#create=true)
-with Python 3.12 or newer. Run each Python block in a separate cell with
-**Shift+Enter**. When prompted, select `scidb-fetch-source.zip` from the
-project's `data` folder.
-
 ```python
-import subprocess
-import sys
-from google.colab import files
-
-installer, = files.upload()
-subprocess.run([sys.executable, "-m", "pip", "install", installer], check=True)
+%pip install --upgrade scidb-fetch
 ```
 
 ### 3. Preview the archive
@@ -384,3 +361,7 @@ ls "$PWD"/dist/*.whl
 
 See [the PyPI description](PYPI.md) for the instructions that accompany a
 published release.
+
+## License
+
+[MIT](LICENSE) © 2026 Fatima Ali.
