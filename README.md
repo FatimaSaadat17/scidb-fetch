@@ -4,6 +4,10 @@
 
 <h1 align="center">scidb-fetch</h1>
 
+<p align="center">
+  <a href="https://pypi.org/project/scidb-fetch/">View scidb-fetch on PyPI</a>
+</p>
+
 Download files from [Science Data Bank](https://www.scidb.cn/) or public
 [Zenodo](https://zenodo.org/) records by DOI, record URL or ID. You can preview the file list, choose what to
 download and resume an interrupted transfer.
