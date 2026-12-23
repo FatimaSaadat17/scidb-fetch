@@ -31,12 +31,15 @@ Releases = "https://github.com/FatimaSaadat17/scidb-fetch/releases"
 
 [project.optional-dependencies]
 test = ["pytest>=7"]
+research = ["streamlit>=1.50,<2", "pypdf>=6", "model2vec>=0.5,<1", "numpy>=1.26"]
 
 [project.scripts]
 scidb-fetch = "scidb_fetch.cli:main"
+scidb-research = "scidb_fetch.research.launch:main"
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.setuptools]
+packages = ["scidb_fetch", "scidb_fetch.research"]
+package-dir = {scidb_fetch = "src/scidb_fetch", "scidb_fetch.research" = "research"}
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

@@ -1,0 +1,20 @@
+[
+  {
+    "id": "tnet-2024",
+    "type": "article-journal",
+    "title": "Automated Recognition of Snow-Covered and Icy Road Surfaces Based on T-Net of Mount Tianshan",
+    "author": [
+      {"given": "Jingqi", "family": "Liu"},
+      {"given": "Yaonan", "family": "Zhang"},
+      {"given": "Jie", "family": "Liu"},
+      {"given": "Zhaobin", "family": "Wang"},
+      {"given": "Zhixing", "family": "Zhang"}
+    ],
+    "issued": {"date-parts": [[2024]]},
+    "container-title": "Remote Sensing",
+    "volume": "16",
+    "issue": "19",
+    "page": "3727",
+    "DOI": "10.3390/rs16193727"
+  }
+]
