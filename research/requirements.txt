@@ -1,5 +1,5 @@
 requests>=2.28
-streamlit>=1.50,<2
+flask>=3.1,<4
 pypdf>=6
 model2vec>=0.5,<1
 numpy>=1.26

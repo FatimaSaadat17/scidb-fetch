@@ -144,3 +144,76 @@ def test_pdf_match_and_page(monkeypatch):
     page.extract_text.return_value = "A different paper."
     with pytest.raises(ValueError, match="match"):
         documents.pdf_sections(b"%PDF-1.4", p)
+
+
+def test_limitations_from_full_text_after_abstract_use(monkeypatch):
+    article = work(8, "Model", "We used RiverSet for evaluation.")
+
+    def lookup(url, **params):
+        if url == engine.PMC + "/search":
+            assert 'DOI:"10.1234/8"' in params["query"]
+            return {"resultList": {"result": [{"doi": "10.1234/8", "pmcid": "PMC987"}]}}
+        return {"results": [article]} if url == engine.OA else {}
+
+    monkeypatch.setattr(engine, "read_json", lookup)
+
+    def text(pmcid):
+        assert pmcid == "PMC987"
+        return [
+            (
+                "Discussion",
+                "RiverSet contains 48 images. We used ten folds. However, its small sample size may limit generalization.",
+            ),
+            ("Study limitations", "Participants came from a single center."),
+            ("Discussion", "RiverSet had no significant class imbalance."),
+        ]
+
+    monkeypatch.setattr(engine, "full_text", text)
+    review = engine.search("RiverSet", expanded=True)
+    paper = review.papers[0]
+    assert paper.use
+    direct = paper.evidence["Reported limits and errors"]
+    assert (
+        len(direct) == 1
+        and "small sample size" in direct[0]
+        and "RiverSet" in direct[0]
+    )
+    assert "single center" in paper.evidence[engine.STUDY_LIMITS][0]
+    assert any(
+        group == engine.STUDY_LIMITS
+        for _, _, group, _ in engine.retrieve(review, "What limitations were reported?")
+    )
+
+
+def test_no_false_limitations():
+    review = engine.Review("", "RiverSet", [])
+    paper = engine.Paper(
+        "Study",
+        "",
+        "",
+        None,
+        [],
+        "We evaluated on RiverSet. We found no errors. Another dataset had class imbalance. On RiverSet we tested a safety-biased model.",
+    )
+    engine.extract(paper, review)
+    assert paper.use
+    assert not any(paper.evidence.values())
+
+
+def test_attached_pdf_study_caveats():
+    review = engine.Review("", "RiverSet", [])
+    paper = engine.Paper("Study", "", "", None, [], "We trained on RiverSet.")
+    engine.extract(paper, review)
+    documents.add_sections(
+        paper, review, [("PDF p. 8", "Our analysis was limited by a small cohort.")], ""
+    )
+    assert "PDF p. 8" in paper.evidence[engine.STUDY_LIMITS][0]
+    assert not paper.evidence["Reported limits and errors"]
+
+
+def test_namespaced_full_text_keeps_section_context(monkeypatch):
+    body = b'<article xmlns="urn:test"><body><sec><title>Limitations</title><sec><p>Only a single center was included.</p></sec></sec></body><back><p>Skip this.</p></back></article>'
+    monkeypatch.setattr(requests, "get", Mock(return_value=Mock(content=body)))
+    assert engine.full_text("PMC123") == [
+        ("Limitations", "Only a single center was included.")
+    ]

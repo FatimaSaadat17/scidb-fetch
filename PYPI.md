@@ -12,6 +12,17 @@ Use Python 3.12 or newer.
 python -m pip install scidb-fetch
 ```
 
+## Optional research dashboard · work in progress
+
+The v1.2 development preview includes a local React dashboard for exploring
+dataset descriptions, possible reuse and reported limitations. It accepts
+dataset names, DOIs, accessions and text-based papers. Verify results against
+the original publications.
+
+To test this unreleased feature, follow the [checkout instructions](https://github.com/FatimaSaadat17/scidb-fetch/blob/main/research/README.md).
+The dashboard uses the optional `research` dependencies and a separate
+`scidb-research` command. The downloader works independently.
+
 ## Zenodo on your computer or Google Drive
 
 Use a Zenodo DOI, record URL or an ID prefixed with `zenodo:`.

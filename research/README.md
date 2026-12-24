@@ -1,84 +1,59 @@
-# Dataset literature preview
+# Find papers that use a dataset
 
-This local prototype runs from the repository root. It is separate from the
-published downloader. It never downloads the dataset or modifies your library.
+**v1.2.0.dev0 · Work in progress.** The [standard downloader](../README.md#install) works independently. Install the preview from this checkout.
 
-## Start
+This local React dashboard searches the literature without downloading a dataset. It runs from this checkout and includes a prebuilt interface. You need Python 3.12 or newer. Node is only needed to edit the interface.
 
-Use a Python 3.12+ virtual environment. Install the preview dependencies once.
+## Start on macOS
+
+From the repository root, run the following commands once.
 
 ```sh
-python -m pip install '.[research]'
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e '.[research,test]'
 scidb-research
 ```
 
-Open [the local app](http://127.0.0.1:8511). Stop the server with Ctrl+C.
+Open [the dashboard](http://127.0.0.1:8511). Keep Terminal open while you use it. Press Ctrl+C to stop it. If the address is already in use, check whether the dashboard is already running. Next time, run `source .venv/bin/activate` and `scidb-research` from the same folder.
 
-## Try it
+## First search
 
-1. The offline view shows manually paraphrased notes from the [RCLD paper abstract](https://doi.org/10.16031/j.cghc.202601030).
-   It is an example, not a live bibliography.
-2. Select **Find papers** with the prefilled dataset DOI, or enter another
-   dataset DOI, DOI link, Zenodo record link or `zenodo:ID`. For ScienceDB,
-   use the dataset DOI. Add a distinctive dataset nickname if authors use
-   it in experiments. Short acronyms can retrieve unrelated papers.
-3. Inspect **How these papers were found**. Registry links, creator overlap,
-   title similarity and citation direction carry different levels of evidence.
-   Check each candidate against the linked publication.
-4. **Original paper** lists candidate descriptions and specification passages.
-   **Limitations** shows selected error or limitation passages. Counts from
-   a validation subset should not be generalized to the whole dataset.
-5. In **Reading list**, select the papers to keep and download a text file
-   containing links, author names, evidence and search notes.
-6. In **Ask the evidence**, try “What errors were reported?” or “What is the
-   spatial resolution?” Leave the model blank for ranked passages. With an
-   existing local Ollama model, enter its name (e.g. `qwen3.5:4b`) for query
-   expansion and a draft answer with numbered sources. Check the references.
-   The app checks that cited IDs exist, not that every generated claim follows.
+1. Choose **View offline example** to see paraphrased notes from the [RCLD abstract](https://doi.org/10.16031/j.cghc.202601030). Try **Ask** with “What errors were reported?”
+2. For a live search, enter a dataset name such as `CIFAR-10`, an accession such as `GSE10072`, a DOI such as `10.12072/ncdc.dprsc.db6686.2024`, a DOI link or a Zenodo record link. Select **Find papers**. Use a DOI when possible to distinguish different releases. For other repository URLs, copy the DOI or dataset name. Add a distinctive alternate name in **Settings**.
+3. Check **Search sources** for unavailable services. Available descriptions and original paper links appear below the search bar. Under **Possible reuse**, check the sentence and dataset version. A citation or topical match alone cannot establish use.
+4. Read reported limitations and errors directly on **Possible reuse** cards. Check each quote in context. Study caveats with unclear dataset attribution are listed separately. Expand **Evidence and sources** for specifications, matching reasons and abstracts. You can attach the corresponding paper's PDF here to add evidence. The dashboard checks its opening pages for the title or DOI.
+5. Bookmark relevant papers and open **Saved** beside **Guide** to download notes or export a Zotero RIS file. Saved citations and evidence excerpts stay in this browser across searches and restarts until removed. Use the trash icon to remove one. Avoid saving private excerpts on shared computers. The local server holds up to 12 reviews in memory. Access expires after one hour. Stop the server to clear memory.
 
-## Discovery sources and open access
+## Start from a paper
 
-This extra is available from your **local checkout**. The published v1.1.0
-does not include it. To run edits directly from the source tree, use
-`python -m streamlit run research/app.py --server.address 127.0.0.1 --server.port 8511`.
+Select **Upload paper** and choose a trusted, text-based PDF under 20 MB. The local parser checks up to 40 pages, stops at recognized reference headings and suggests dataset names, accessions and DOIs. Scans need OCR first. Suggestions can include models and paper titles. Read the page excerpt and correct the dataset in the search field, or enter one manually.
 
-1. Open **Discovery sources and open access**. Expanded search checks
-   [OpenAIRE](https://graph.openaire.eu/docs/apis/scholexplorer/v3/use_case/)
-   for links in both directions and asks [Semantic Scholar](https://api.semanticscholar.org/api-docs/recommendations)
-   for related publications using up to two public paper DOIs. Recommendations
-   are screened for topic overlap. Some queries return no new matches.
-   An optional `S2_API_KEY` goes only to Semantic Scholar.
-2. To locate open copies, enter your email in **Unpaywall contact email**
-   before selecting **Find papers**. The dashboard sends it to
-   [Unpaywall](https://data.unpaywall.org/products/api) alongside up to
-   five public article DOIs. It is not added to exports. Leave the field
-   blank to skip this step. Library-only mode skips public lookups.
-3. Follow **Open access via Unpaywall** on a matching paper. If a PDF is
-   available, save it and choose **Analyze a paper PDF locally**. Select
-   the associated paper, upload its PDF and click **Check PDF for evidence**.
-   The app checks for a title or DOI match, reads up to 40 pages of text
-   and keeps page-labeled passages in session memory. Use trusted PDFs
-   under 20 MB. Scans require OCR elsewhere. There is no automatic fetching
-   from third-party file URLs.
-4. In **Ask the evidence**, hybrid search combines BM25 with cosine
-   similarity from a local Model2Vec model. It fuses both rankings and
-   penalizes repetitive results. The first use downloads
-   `minishlab/potion-base-8M` from Hugging Face. Embedding runs locally.
-   Turn hybrid search off for lexical matching only. If the embedding
-   model fails to load, the app falls back to BM25.
+Check the optional **Paper DOI** separately. With this field filled, the dashboard excludes records with that DOI and can request Semantic Scholar recommendations even when expanded search is off. Clear the field to skip this seed. Choose **Find papers** to send the confirmed search terms and optional paper DOI to public services. The PDF stays local. Use **Settings → Zotero → Search Zotero only** for private discovery.
 
-## Coverage and privacy
+## Optional services
 
-Live searches use DataCite and OpenAlex for dataset identifiers, OpenAlex for
-DOI mentions and aliases, and Crossref and OpenAlex for titles and article
-links. If neither registry supplies a title, the app checks the ScienceDB DOI
-mirror and requires an exact metadata identifier match. Available full text
-is requested from Europe PMC by PMCID.
-OpenAlex can rate-limit anonymous queries. To use your own key, set
-`OPENALEX_API_KEY` in the environment before launching the server.
-Questions, vocabulary and retrieved passages go only to the configured
-Ollama endpoint on 127.0.0.1:11434 when you supply a model name. Use a local
-model. The app does not download Ollama models.
+- **Settings → Unpaywall contact email** sends the address only to [Unpaywall](https://data.unpaywall.org/products/api) with up to five public paper DOIs. Leave blank to skip. The address is omitted from exports.
+- Expanded discovery checks OpenAIRE links for DOIs and screens Semantic Scholar recommendations when a paper DOI is available. Optional `OPENALEX_API_KEY` and `S2_API_KEY` environment variables supply the respective API keys.
+- **Ask** ranks passages from original paper candidates and possible reuse studies. Local semantic search combines BM25 with Model2Vec and falls back to keywords on failure. First use downloads `minishlab/potion-base-8M`. For a draft answer, enter an installed local Ollama model in **Settings**. Questions and evidence may then go to the local Ollama server on port 11434. Check citations yourself. A valid citation number does not guarantee a supported claim.
+
+### InfiniFlow RAGFlow
+
+If you already have a [RAGFlow index](https://ragflow.io/docs/http_api_reference), configure its server root, API key and knowledge base IDs in the same Terminal before starting the dashboard. The IDs below refer to RAGFlow collections, not research DOIs. Replace the example values. The hidden prompt keeps the key out of shell history in zsh.
+
+```zsh
+export RAGFLOW_BASE_URL='http://127.0.0.1:9380'
+export RAGFLOW_DATASET_IDS='collection-id-1,collection-id-2'
+read -rs 'RAGFLOW_API_KEY?RAGFlow API key: '
+export RAGFLOW_API_KEY
+scidb-research
+```
+
+Enable RAGFlow in **Settings** and use **Ask**. Each question sends the dataset label, DOI, alternate name and question to the configured retrieval endpoint, even after a Zotero-only search. Use a trusted server. Matching excerpts appear separately as unverified sources. The connector reads an existing index and never uploads PDFs, modifies collections or counts a retrieved chunk as a published study.
+
+## Coverage
+
+Name searches screen titles and abstracts across OpenAlex and Crossref. Selected accession patterns also search Europe PMC, including available full text. DOI searches check DataCite, OpenAlex and a ScienceDB fallback when needed. Short names can collide, papers can omit identifiers, and indexes can be incomplete. Verify any conclusions against the linked paper.
 
 ## How ranking works
 
@@ -94,7 +69,7 @@ model. The app does not download Ollama models.
   unrelated methods papers from the bibliography.
 - Explicit registry descriptions rank first. Evidence categories take priority
   over reciprocal rank fusion (sum of 1 / (60 + rank) across result lists).
-  The UI shows up to 30 results. Up to four Europe PMC full texts supplement
+  The UI shows up to 30 results. Expanded discovery looks up missing Europe PMC IDs for up to 24 public article DOIs. Up to 12 Europe PMC full texts (four with expanded discovery off) supplement
   indexed abstracts. BM25 scores passages for questions with small boosts for
   requested evidence types. The thresholds are heuristics, not probabilities.
 - English-language patterns look for an experiment and dataset identifier
@@ -127,22 +102,7 @@ The evaluation labels are separate from the search code.
 
 ## Zotero
 
-Zotero is optional and off by default. Run this preview on your own computer
-bound to 127.0.0.1. Never expose the app or Zotero API to the internet.
-
-### Try the example without installing Zotero
-
-1. Paste `10.12072/ncdc.dprsc.db6686.2024` into the DOI field and enter
-   `T-Net` as the alternate name for this demonstration. This is a paper
-   title keyword, not an official dataset name.
-2. Open **Zotero · optional library search**, select **CSL JSON file**,
-   turn on **Search saved papers only** and upload [example-library.json](example-library.json).
-3. Choose **Find papers**. In **Reading list**, select the T-Net article.
-   This metadata-only example shows a keyword match, not evidence of reuse.
-4. Choose **Export selected references for Zotero (.ris)**. In Zotero use
-   **File → Import** and choose the downloaded file. To look for accessible
-   attachments, select the references, right-click and choose **Find Full Text**.
-   An accessible PDF is not guaranteed.
+In **Settings**, select Zotero Desktop or a CSL JSON file. To test privately, select **CSL JSON file**, attach [example-library.json](example-library.json), enable **Search Zotero only** and search for `T-Net`. This example uses a title keyword. Bookmark the article and choose **Saved → Export RIS for Zotero**, then **File → Import** in Zotero. The dashboard only reads the library.
 
 ### Search your own library
 
@@ -153,7 +113,7 @@ bound to 127.0.0.1. Never expose the app or Zotero API to the internet.
 - **File** — In Zotero select the items you want, right-click **Export Items**,
   choose **CSL JSON**, then upload the exported file in **CSL JSON file** mode.
   The preview accepts up to 10 MB of citation metadata and abstracts.
-- **Search saved papers only** skips public searches. Use the dataset DOI and
+- **Search Zotero only** skips public searches. Use the dataset DOI and
   a distinctive alternate name. Without a registry lookup the dataset title
   is unknown. Leave this switch off to merge library matches with public
   candidates by DOI or normalized publication title.
@@ -164,12 +124,13 @@ bound to 127.0.0.1. Never expose the app or Zotero API to the internet.
   files from publishers. Desktop search covers the personal library, up to
   40 hits per search term and up to 30 additional attachment parents.
 
-The preview reads library records without writing to Zotero. The reading
-list marks saved papers and displays a Zotero selection URI for Desktop
-items. Public searches receive the DOI and optional alias you typed,
-never the contents of your library. Optional Ollama analysis may include
-local excerpts. The RIS export contains bibliographic fields only. Review
-the import for duplicates and missing metadata. Downloaded text notes can
-include evidence excerpts, so check them before sharing.
 
-[Zotero local API guide](https://www.zotero.org/support/dev/web_api/v3/local_api)
+## Edit the interface
+
+Use Node 22.12+ to rebuild the bundled assets after editing React or CSS. From the repository root run the following and reload the dashboard.
+
+```sh
+cd research/web
+npm ci
+npm run build
+```

@@ -120,3 +120,21 @@ def open_access(doi, email):
                 if parts.scheme == "https" and parts.hostname and not parts.username:
                     return url
     return ""
+
+
+def accession_papers(payload):
+    """Map Europe PMC's core records, including records without article DOIs."""
+    for row in payload["resultList"]["result"]:
+        pmcid = row.get("pmcid", "")
+        doi = _doi(row.get("doi"))
+        if not doi and not re.fullmatch(r"PMC\d+", pmcid):
+            continue
+        paper = _paper(
+            doi,
+            row.get("title"),
+            row.get("pubYear"),
+            [a.get("fullName") for a in row.get("authorList", {}).get("author", [])],
+            re.sub(r"<[^>]*>", " ", row.get("abstractText") or ""),
+        )
+        paper["ids"] = {"pmcid": pmcid}
+        yield paper

@@ -1,2 +1,7 @@
 include examples/zenodo-drive.ipynb
 include assets/logo.png
+recursive-include research/web *.jsx *.css *.html package*.json
+prune research/web/node_modules
+include research/web/public/licenses.txt
+include README.md CHANGELOG.md research/README.md research/example-library.json research/requirements.txt
+recursive-include research/tests *.py

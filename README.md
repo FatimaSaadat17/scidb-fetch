@@ -8,12 +8,19 @@
   <a href="https://pypi.org/project/scidb-fetch/">View scidb-fetch on PyPI</a>
 </p>
 
-Download files from [Science Data Bank](https://www.scidb.cn/) or public
-[Zenodo](https://zenodo.org/) records by DOI, record URL or ID. You can preview the file list, choose what to
-download and resume an interrupted transfer.
+Download selected files from [Science Data Bank](https://www.scidb.cn/) and
+[Zenodo](https://zenodo.org/) to your computer or Google Drive. Preview files,
+resume interrupted transfers and extract archives from Python or the command line.
 
-**Requires Python 3.12 or newer.** Choose where you want to save your files.
+> **Work in progress · v1.2.0.dev0**
+>
+> This checkout adds an optional research dashboard. The downloader still works
+> on its own. The preview has not been published to PyPI.
 
+## Choose where to start
+
+- [Install the downloader](#install) from PyPI for Python 3.12 or newer.
+- [Try the research dashboard](#research-dashboard-preview) from this repository to find papers by dataset or PDF.
 - [Try Zenodo locally or in Colab](#try-zenodo) — download a small PDF before trying a large dataset.
 - [On your Mac](#download-on-your-mac) — use Terminal to save files locally.
 - [In Google Drive](#download-to-google-drive-with-colab) — use a Colab notebook to download directly to Drive.
@@ -35,6 +42,46 @@ scidb-fetch --help
 In Colab, run `%pip install --upgrade scidb-fetch` in a code cell.
 Zenodo support requires version 1.1.0 or newer.
 To install from a local checkout or wheel, see [Install from another folder](#install-from-another-folder).
+
+## Research dashboard preview
+
+Search for papers that describe or use a dataset. The dashboard runs locally
+and includes a prebuilt React interface. You can try it without an AI account,
+an API key or a dataset download.
+
+From the repository root on macOS or Linux, run the following in a new terminal.
+If you already have the checkout, start with the virtual environment commands.
+
+```sh
+git clone https://github.com/FatimaSaadat17/scidb-fetch.git
+cd scidb-fetch
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e '.[research]'
+scidb-research
+```
+
+Open [the dashboard](http://127.0.0.1:8511). Keep the terminal open while using
+it. Press Ctrl+C to stop. To return later, activate the same environment and
+run `scidb-research` again.
+
+1. Start with **View offline example**. In **Ask**, try “What errors were reported?”
+2. Search for `CIFAR-10`, a dataset DOI or an accession number. You can also
+   **Upload paper** and check the suggested dataset before searching.
+3. Look below the search bar for the original paper and description when available.
+   **Possible reuse** shows the matching sentence in bold and lists reported
+   limitations. Check the source and dataset version before citing a result.
+4. Select **Save** on a paper. Open **Saved** beside **Guide** to export notes or
+   Zotero RIS references. Saved references and excerpts remain in this browser
+   until you remove them.
+
+**Preview limitations.** Public searches send search terms to scholarly indexes.
+PDF parsing runs locally. Incomplete indexing and missing full text can hide
+studies or limitations. A match is a lead to verify. **Ask** returns source
+passages by default. Optional Ollama and RAGFlow connections require separate setup.
+
+See the [research guide](research/README.md) for privacy, Zotero, model setup and
+testing instructions. The [changelog](CHANGELOG.md) summarizes this preview.
 
 ## Try Zenodo
 
@@ -67,7 +114,7 @@ Open [Colab](https://colab.research.google.com/), choose **File → Upload noteb
 and select [examples/zenodo-drive.ipynb](examples/zenodo-drive.ipynb).
 Run each cell in order. The first cell installs the package from PyPI.
 
-If v1.1.0 is already installed in Colab, run this cell directly.
+If v1.1.0 or newer is already installed in Colab, run this cell directly.
 
 ```python
 from scidb_fetch import fetch_to_drive
@@ -339,7 +386,7 @@ If you have a built wheel, you can install it instead. Replace the path
 below with the actual location of your `.whl` file.
 
 ```sh
-python -m pip install "$HOME/Desktop/Projects/scidb-fetch/dist/scidb_fetch-1.1.0-py3-none-any.whl"
+python -m pip install "/path/to/dist/scidb_fetch-1.2.0.dev0-py3-none-any.whl"
 ```
 
 ## Development and packaging
@@ -350,10 +397,17 @@ extraction, so they won't download any datasets.
 
 ```sh
 python -m pip install -e '.[test]'
-python -m pytest -q
+python -m pytest -q tests
 ```
 
-To build and check a release, run the following commands. The last line
+To include the optional research tests, run both suites from the same folder.
+
+```sh
+python -m pip install -e '.[research,test]'
+python -m pytest -q tests research```
+
+After editing React, [rebuild the interface](research/README.md#edit-the-interface) before packaging.
+To build and check local distributions, run the following commands. The last line
 prints the full path to the wheel.
 
 ```sh

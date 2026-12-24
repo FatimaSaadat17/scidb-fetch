@@ -1,7 +1,6 @@
 """Zotero tests use synthetic records and never contact a researcher's library."""
 
 import json
-from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
@@ -126,29 +125,3 @@ def test_desktop_errors(monkeypatch, status):
     )
     with pytest.raises(z.LibraryError):
         z.enrich(e.sample())
-
-
-def test_library_only_gui(monkeypatch):
-    pytest.importorskip("streamlit")
-    from streamlit.testing.v1 import AppTest
-
-    monkeypatch.setattr(
-        e, "search", lambda *a: pytest.fail("Public lookup should be skipped")
-    )
-    monkeypatch.setattr(
-        z,
-        "desktop_rows",
-        lambda *a: [
-            (
-                "PARENT01",
-                {"itemType": "journalArticle", "title": "Study of RCLD images"},
-            )
-        ],
-    )
-    app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py")).run()
-    app.text_input[1].set_value("RCLD")
-    app.selectbox[0].select("Zotero Desktop")
-    app.toggle[0].set_value(True)
-    app.button[0].click().run()
-    assert not app.exception and app.checkbox[0].label == "Study of RCLD images"
-    assert any("1 added" in msg.value for msg in app.info)

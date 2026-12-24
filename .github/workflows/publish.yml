@@ -40,6 +40,22 @@ jobs:
           python -m pip install dist/*.whl
           python -m pytest -o pythonpath= -q tests
           scidb-fetch --help
+      - name: Verify optional research dashboard and run offline tests
+        run: |
+          wheel=$(find dist -name '*.whl' -print -quit)
+          python -m pip install "${wheel}[research]"
+          python -m pip check
+          python -m pytest -o pythonpath= -q research/tests
+          python - <<'PY'
+          import re
+          from scidb_fetch.research.app import app
+
+          client = app.test_client()
+          page = client.get("/")
+          assert page.status_code == 200
+          assets = re.findall(r'(/static/assets/[^"]+)', page.text)
+          assert assets and all(client.get(url).status_code == 200 for url in assets)
+          PY
       - uses: actions/upload-artifact@v7
         if: github.event_name == 'release'
         with:

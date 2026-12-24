@@ -174,7 +174,7 @@ def enrich(review, alias="", *, raw=None, pdfs=False):
             doi = identifier(row)
             if (
                 not title
-                or doi == review.doi
+                or (doi and doi == review.doi)
                 or row.get("itemType", row.get("type")) not in TYPES
             ):
                 continue

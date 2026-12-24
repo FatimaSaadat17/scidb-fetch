@@ -1,4 +1,3 @@
-from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
@@ -113,17 +112,3 @@ def test_inputs():
     assert e.normalize("https://doi.org/" + e.SAMPLE) == e.SAMPLE
     with pytest.raises(ValueError):
         e.normalize("http://localhost/")
-
-
-def test_ui(monkeypatch):
-    pytest.importorskip("streamlit")
-    from streamlit.testing.v1 import AppTest
-
-    app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py")).run()
-    assert not app.exception and app.checkbox[0].value
-    app.toggle[-1].set_value(False)  # Keep the UI smoke test offline.
-    app.button[-1].click().run()
-    assert not app.exception and any("45 false" in el.value for el in app.text)
-    monkeypatch.setattr(e, "search", lambda *args: e.sample())
-    app.button[0].click().run()
-    assert not app.exception and app.metric[0].label == "Papers shown"
