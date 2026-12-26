@@ -19,7 +19,7 @@ dataset descriptions, possible reuse and reported limitations. It accepts
 dataset names, DOIs, accessions and text-based papers. Verify results against
 the original publications.
 
-To test this unreleased feature, follow the [checkout instructions](https://github.com/FatimaSaadat17/scidb-fetch/blob/main/research/README.md).
+To test this unreleased feature, follow the [checkout instructions](https://github.com/FatimaSaadat17/scidb-fetch/blob/preview/ask-1.2.0.dev1/research/README.md).
 The dashboard uses the optional `research` dependencies and a separate
 `scidb-research` command. The downloader works independently.
 

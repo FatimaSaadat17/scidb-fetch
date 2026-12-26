@@ -6,12 +6,14 @@ from threading import Lock
 from time import monotonic
 from urllib.parse import urlsplit
 
+from requests import RequestException
 from flask import Flask, request, abort, Response
 from werkzeug.exceptions import HTTPException
 
-from . import documents, engine, hybrid, ragflow, zotero
+from . import chatgpt, claude, documents, engine, hybrid, ragflow, zotero
 
 app = Flask(__name__)
+app.register_blueprint(chatgpt.routes)
 app.config.update(
     MAX_CONTENT_LENGTH=21_000_000, TRUSTED_HOSTS=["localhost", "127.0.0.1"]
 )
@@ -36,7 +38,7 @@ def headers(response):
             "Cache-Control": "no-store",
             "X-Frame-Options": "DENY",
             "Referrer-Policy": "no-referrer",
-            "Content-Security-Policy": "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+            "Content-Security-Policy": "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
         }
     )
     return response
@@ -59,7 +61,21 @@ def home():
 
 @app.get("/api/options")
 def options():
-    return {"ragflow": ragflow.configured()}
+    try:
+        qwen = engine.default_qwen(engine.local_models())
+    except (RequestException, ValueError, TypeError, KeyError, AttributeError):
+        qwen = ""
+    return {"ragflow": ragflow.configured(), "qwen": qwen}
+
+
+@app.get("/api/ollama/models")
+def ollama_models():
+    try:
+        return {"models": engine.local_models()}
+    except (RequestException, ValueError, TypeError, KeyError, AttributeError):
+        return {
+            "error": "Open Ollama on this computer, then refresh the model list."
+        }, 503
 
 
 def pdf():
@@ -76,9 +92,9 @@ def identify():
     return documents.suggest(pdf())
 
 
-def current():
+def current(fields=None):
     with lock:
-        entry = reviews.get(request.form.get("id"))
+        entry = reviews.get((request.form if fields is None else fields).get("id"))
         if not entry or monotonic() - entry[0] > 3600:
             raise ValueError("Search expired. Please repeat your search.")
         return entry[1:]
@@ -110,6 +126,7 @@ def display(key, r):
                 source=p.source,
                 reasons=sorted(p.reasons),
                 use=p.use,
+                study_context=bool(engine.study_excerpts(p)),
                 searchable=bool(
                     p.use or (p.original and (p.passages or any(p.evidence.values())))
                 ),
@@ -197,19 +214,79 @@ def export():
 
 @app.post("/api/ask")
 def ask():
-    r, alias = current()
-    f = request.form
-    q = f.get("question", "").strip()
+    if request.is_json:
+        if not request.content_length or request.content_length > 8192:
+            abort(400)
+        f = request.get_json(cache=False, silent=True)
+        if not isinstance(f, dict) or not all(
+            isinstance(v, (str, bool)) for v in f.values()
+        ):
+            abort(400)
+        key = f.pop("api_key", None)
+        if not isinstance(key, str):
+            abort(400)
+    else:
+        f = request.form
+        key = None
+    r, alias = current(f)
+    if not isinstance(f.get("question"), str):
+        raise ValueError("Enter a question.")
+    q = f["question"].strip()
     if not 1 <= len(q) <= 500:
         raise ValueError("Enter a question up to 500 characters.")
-    model = f.get("model", "").strip()
+    session = bool(request.headers.get("X-Ask-Session"))
+    provider = f.get("provider") or (
+        "plan"
+        if session
+        else "key"
+        if key is not None
+        else "ollama"
+        if f.get("model")
+        else "excerpts"
+    )
+    if provider not in ("plan", "key", "claude", "qwen", "ollama", "excerpts"):
+        abort(400)
+    if session != (provider == "plan") or (key is not None) != (
+        provider in ("key", "claude")
+    ):
+        raise ValueError(
+            "The selected provider and credentials do not match. Reconnect or choose another mode."
+        )
+    cloud = provider in ("plan", "key", "claude")
+    if cloud and f.get("consent") != "yes":
+        raise ValueError(
+            "Confirm sending this question and excerpts to the selected provider."
+        )
+    source = {
+        "plan": "ChatGPT plan",
+        "key": "OpenAI API",
+        "claude": "Claude Sonnet 4.6",
+        "qwen": "Qwen",
+        "ollama": "Ollama",
+        "excerpts": "Source excerpts",
+    }[provider]
+    if provider == "claude":
+        claude.validate(key)
+    elif provider == "key":
+        entry = chatgpt.one_request(key)
+        key = None
+    model = ""
     query = q
     warnings = []
-    if model:
+    if provider in ("ollama", "qwen"):
         try:
-            query += " " + engine.plan(r, q, model)
+            installed = engine.local_models()
+            model = (
+                engine.default_qwen(installed)
+                if provider == "qwen"
+                else f.get("model", "")
+            )
+            if not model or model not in installed:
+                raise ValueError("Local model unavailable")
+            if provider == "ollama":
+                query += " " + engine.plan(r, q, model)
         except Exception:
-            warnings.append("Ollama planning unavailable. Using your question.")
+            warnings.append(f"{source} is unavailable. Showing source excerpts.")
             model = ""
     try:
         rows = engine.retrieve(
@@ -219,13 +296,47 @@ def ask():
         warnings.append("Semantic retrieval unavailable. Using keyword search.")
         rows = engine.retrieve(r, query)
     claims = []
-    if model and rows:
+    if engine.LIMIT_QUESTION.search(q):
+        if any(group == engine.UNVERIFIED for _, _, group, _ in rows):
+            warnings.append(
+                "Some excerpts come from studies whose dataset use is unverified. Their limitations may apply only to the study."
+            )
+        if not rows:
+            warnings.append(
+                "No relevant study text was available. Attach a matching paper PDF under Evidence and sources. No excerpts were sent to an AI provider."
+            )
+    if rows and (cloud or model):
         try:
-            claims = engine.synthesize(q, rows, model)
+            if provider == "claude":
+                model = claude.MODEL
+
+                def generate(*args):
+                    return claude.complete(key, *args)
+            elif cloud:
+                if session:
+                    entry = chatgpt.current()
+                model = f.get("remote_model", "") if session else "gpt-4.1-mini"
+
+                def generate(*args):
+                    return chatgpt.complete(entry, *args)
+            else:
+                generate = None
+            claims = engine.synthesize(q, rows, model, generate=generate)
+            if not claims:
+                warnings.append(
+                    f"{source} returned no supported claims. Showing source passages."
+                )
+        except chatgpt.ProviderError as exc:
+            warnings.append(str(exc))
         except Exception:
-            warnings.append("Ollama answer unavailable. Showing passages.")
+            warnings.append(
+                f"{source} could not provide a cited answer. Showing source passages."
+            )
+    if provider == "key":
+        entry.access = ""
+    key = None
     extra = []
-    if f.get("ragflow"):
+    if f.get("ragflow") and not cloud:
         try:
             extra = ragflow.passages(r, alias, q)
         except Exception:
@@ -235,9 +346,17 @@ def ask():
     return dict(
         warnings=warnings,
         claims=claims,
+        source=source,
         extra=extra,
         rows=[
-            dict(title=p.title, url=safe(p.url), group=group, text=text, use=p.use)
+            dict(
+                title=p.title,
+                url=safe(p.url),
+                group=group,
+                text=text,
+                use=p.use,
+                unverified=group == engine.UNVERIFIED,
+            )
             for _, p, group, text in rows
         ],
     )

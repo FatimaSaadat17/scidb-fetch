@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0.dev1 · Unreleased preview
+
+- Ask uses a supported local Qwen model when available and shows source excerpts otherwise.
+- Added optional ChatGPT sign-in and single-request OpenAI and Claude API keys.
+  Ask stays with the selected provider if a request fails.
+- Added clickable citations and separated limitations from papers whose use of
+  the dataset is still unverified.
+
 ## 1.2.0.dev0 · Unreleased
 
 This work-in-progress version adds an optional [research dashboard](research/README.md).

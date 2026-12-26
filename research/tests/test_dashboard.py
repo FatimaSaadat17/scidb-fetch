@@ -181,3 +181,204 @@ def test_ask_links_only_experimental_sentences(client, monkeypatch):
         "Abstract · RiverSet was used for validation.",
         "Abstract · We used RiverSet.",
     }
+
+
+def test_cited_study_limits_reach_model_without_promoting_use(client, monkeypatch):
+    from research import chatgpt
+
+    review = engine.sample()
+    paper = engine.Paper(
+        "Follow-up study",
+        "10.1234/related",
+        "",
+        2024,
+        [],
+        "Our study was limited by a small sample size.",
+        reasons={"Cites the description candidate"},
+    )
+    engine.extract(paper, review)
+    review.papers.append(paper)
+    monkeypatch.setattr(engine, "search", lambda *args, **kwargs: review)
+    result = client.post("/api/search", data={"query": "RCLD"}).json
+    assert result["papers"][1]["study_context"] and not paper.use
+    model = Mock(
+        return_value={
+            "claims": [{"text": "The study reported a small sample.", "id": 1}]
+        }
+    )
+    monkeypatch.setattr(chatgpt, "complete", model)
+    data = {
+        "id": result["id"],
+        "question": "What limitations did cited papers report?",
+        "consent": "yes",
+        "api_key": "sk-" + "b" * 25,
+    }
+    answer = client.post("/api/ask", json=data).json
+    assert answer["rows"][0]["unverified"] and answer["claims"]
+    assert answer["warnings"]
+    evidence = model.call_args.args[-1]["evidence"]
+    assert len(evidence) == 1 and "small sample" in evidence[0]["passage"]
+    assert evidence[0]["role"] == "Citation only"
+    assert all(
+        p != paper for _, p, *_ in engine.retrieve(review, "Which studies used it?")
+    )
+
+
+def test_citation_with_no_text_does_not_call_model(client, monkeypatch):
+    from research import chatgpt
+
+    review = engine.sample()
+    p = engine.Paper(
+        "Citation", "", "", 2024, [], "", reasons={"OpenAlex bibliography"}
+    )
+    review.papers.append(p)
+    monkeypatch.setattr(engine, "search", lambda *args, **kwargs: review)
+    model = Mock()
+    monkeypatch.setattr(chatgpt, "complete", model)
+    key = client.post("/api/search", data={"query": "RCLD"}).json["id"]
+    result = client.post(
+        "/api/ask",
+        json={
+            "id": key,
+            "question": "Limitations in referenced papers?",
+            "api_key": "sk-" + "b" * 25,
+            "consent": "yes",
+        },
+    ).json
+    assert not result["rows"] and "No relevant study text" in result["warnings"][0]
+    model.assert_not_called()
+
+
+def test_local_model_picker(client, monkeypatch):
+    service = Mock()
+    service.get.return_value.status_code = 200
+    service.get.return_value.json.return_value = {
+        "models": [
+            {"name": "local:4b"},
+            {"name": "remote:cloud"},
+            {"name": "alias", "remote_host": "https://example.org"},
+            {"name": "large:70b-cloud"},
+            {"name": "another", "remote_model": "cloud-name"},
+        ]
+    }
+    monkeypatch.setattr(engine.requests.Session, "get", service.get)
+    assert client.get("/api/ollama/models").json == {"models": ["local:4b"]}
+    assert service.get.call_args.args[0] == "http://127.0.0.1:11434/api/tags"
+    assert not service.get.call_args.kwargs["allow_redirects"]
+    service.get.side_effect = engine.requests.ConnectionError()
+    assert client.get("/api/ollama/models").status_code == 503
+
+
+def test_only_selected_local_model_receives_evidence(client, monkeypatch):
+    available = Mock(return_value=["local:4b"])
+    monkeypatch.setattr(engine, "local_models", available)
+    model = Mock(side_effect=[{"terms": []}, {"claims": [{"id": 1, "text": "Draft"}]}])
+    monkeypatch.setattr(engine, "local_json", model)
+    key = client.post("/api/search", data={"sample": "1"}).json["id"]
+    data = {"id": key, "question": "What errors were reported?"}
+    assert not client.post("/api/ask", data=data).json["claims"]
+    available.assert_not_called()
+    rejected = client.post("/api/ask", data={**data, "model": "remote:cloud"}).json
+    assert rejected["warnings"] and rejected["rows"]
+    model.assert_not_called()
+    result = client.post("/api/ask", data={**data, "model": "local:4b"}).json
+    assert result["source"] == "Ollama" and result["claims"] == [["Draft", 1]]
+    assert all(call.args[0] == "local:4b" for call in model.call_args_list)
+
+
+def test_default_qwen_is_installed_and_configurable(client, monkeypatch):
+    monkeypatch.delenv("SCIDB_QWEN_MODEL", raising=False)
+    monkeypatch.setattr(engine, "local_models", lambda: ["qwen2.5:7b", "qwen3.5:4b"])
+    assert client.get("/api/options").json["qwen"] == "qwen3.5:4b"
+    monkeypatch.setenv("SCIDB_QWEN_MODEL", "qwen2.5:7b")
+    assert client.get("/api/options").json["qwen"] == "qwen2.5:7b"
+    key = client.post("/api/search", data={"sample": "1"}).json["id"]
+    model = Mock(return_value={"claims": [{"id": 1, "text": "Cited result"}]})
+    monkeypatch.setattr(engine, "local_json", model)
+    data = {"id": key, "question": "What errors were reported?", "provider": "qwen"}
+    answer = client.post("/api/ask", data=data).json
+    assert model.call_count == 1 and model.call_args.args[0] == "qwen2.5:7b"
+    assert answer["source"] == "Qwen"
+    monkeypatch.setenv("SCIDB_QWEN_MODEL", "")
+    assert not client.get("/api/options").json["qwen"]
+    assert client.post("/api/ask", data=data).json["warnings"]
+    assert model.call_count == 1
+
+
+def test_chatgpt_is_exclusive_even_on_error(client, monkeypatch):
+    from research import chatgpt, claude
+
+    local = Mock()
+    other = Mock()
+    extra = Mock()
+    monkeypatch.setattr(engine, "local_models", local)
+    monkeypatch.setattr(claude, "complete", other)
+    monkeypatch.setattr(ragflow, "passages", extra)
+    monkeypatch.setattr(chatgpt, "current", lambda: Mock(client="registered"))
+    gpt = Mock(side_effect=chatgpt.ProviderError("Plan unavailable"))
+    monkeypatch.setattr(chatgpt, "complete", gpt)
+    key = client.post("/api/search", data={"sample": "1"}).json["id"]
+    headers = {"X-Ask-Session": "mock"}
+    data = {
+        "id": key,
+        "question": "Errors?",
+        "consent": "yes",
+        "provider": "plan",
+        "remote_model": "selected",
+        "model": "qwen3.5:4b",
+        "ragflow": "yes",
+    }
+    result = client.post("/api/ask", data=data, headers=headers).json
+    assert result["warnings"] == ["Plan unavailable"] and result["rows"]
+    assert gpt.call_args.args[1] == "selected"
+    assert client.post("/api/ask", data=data).status_code == 400
+    assert (
+        client.post(
+            "/api/ask", data={**data, "provider": "qwen"}, headers=headers
+        ).status_code
+        == 400
+    )
+    local.assert_not_called()
+    other.assert_not_called()
+    extra.assert_not_called()
+
+
+def test_claude_uses_only_request_key(client, monkeypatch):
+    from research import claude, chatgpt
+
+    post = Mock()
+    post.return_value.status_code = 200
+    post.return_value.json.return_value = {
+        "stop_reason": "end_turn",
+        "content": [
+            {
+                "type": "text",
+                "text": '{"claims":[{"text":"Finding","id":1},{"text":"Bad","id":99}]}',
+            }
+        ],
+    }
+    monkeypatch.setattr(claude.requests.Session, "post", post)
+    monkeypatch.setattr(chatgpt, "connections", {})
+    fake = "sk-ant-" + "x" * 20
+    key = client.post("/api/search", data={"sample": "1"}).json["id"]
+    data = {
+        "id": key,
+        "provider": "claude",
+        "question": "What errors?",
+        "api_key": fake,
+    }
+    assert client.post("/api/ask", json=data).status_code == 400
+    data["consent"] = "yes"
+    assert client.post("/api/ask", json={**data, "provider": "key"}).status_code == 400
+    assert (
+        client.post("/api/ask", json={**data, "api_key": "sk-" + "a" * 25}).status_code
+        == 400
+    )
+    post.assert_not_called()
+    reply = client.post("/api/ask", json=data)
+    assert reply.json["claims"] == [["Finding", 1]]
+    assert post.call_args.args[0] == "https://api.anthropic.com/v1/messages"
+    assert not post.call_args.kwargs["allow_redirects"]
+    assert post.call_args.kwargs["headers"]["x-api-key"] == fake
+    assert fake not in reply.text + str(post.call_args.kwargs["json"])
+    assert not chatgpt.connections

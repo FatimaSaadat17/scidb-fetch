@@ -3,3 +3,4 @@ flask>=3.1,<4
 pypdf>=6
 model2vec>=0.5,<1
 numpy>=1.26
+PyJWT[crypto]>=2.10.1,<3

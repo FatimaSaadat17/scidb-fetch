@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   SlidersHorizontal,
+  Settings as Gear,
   Sparkles,
   BookOpen,
   Search,
@@ -20,16 +21,27 @@ import { Butterfly, Border, Flight } from "./Art";
 import "@fontsource/instrument-serif/latin-400.css";
 import "@fontsource/instrument-serif/latin-400-italic.css";
 import "./style.css";
+import { Connection, useConnection } from "./Connection";
 import { ReadingList, useReadingList } from "./ReadingList";
 
-async function api(path, fields) {
+async function api(path, fields, session, key) {
   const body = new FormData();
   for (const [key, val] of Object.entries(fields || {}))
     if (val || val === 0) body.append(key, val);
   const res = await fetch("/api/" + path, {
     method: fields ? "POST" : "GET",
-    headers: { "X-Research": "1" },
-    body: fields ? body : null,
+    headers: {
+      "X-Research": "1",
+      ...(key ? { "Content-Type": "application/json" } : {}),
+      ...(session ? { "X-Ask-Session": session } : {}),
+    },
+    redirect: "error",
+    cache: "no-store",
+    body: key
+      ? JSON.stringify({ ...fields, api_key: key })
+      : fields
+        ? body
+        : null,
   });
   if (!res.headers.get("content-type")?.includes("json")) {
     if (res.ok) return res.blob();
@@ -66,7 +78,97 @@ function Dialog({ title, close, children }) {
     </dialog>
   );
 }
-function Settings({ opt, set, enabled }) {
+function SearchOptions({ opt, set, query, find, close, busy }) {
+  const [alias, setAlias] = useState(opt.alias || "");
+  const [email, setEmail] = useState(opt.email || "");
+  const [expanded, setExpanded] = useState(opt.expanded);
+  return (
+    <form
+      className="settings discovery"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const next = {
+          ...opt,
+          alias: alias.trim(),
+          email: email.trim(),
+          expanded,
+        };
+        set(next);
+        close();
+        if (query.trim()) find(query, false, undefined, next);
+      }}
+    >
+      <p>
+        These options change which papers we look for. You can leave them as
+        they are for most searches.
+      </p>
+      <label>
+        Does the dataset have another name?
+        <input
+          type="text"
+          value={alias}
+          placeholder="For example, RCLD"
+          maxLength={80}
+          onChange={(e) => setAlias(e.target.value)}
+        />
+      </label>
+      <small>
+        When searching by DOI, add a nickname to catch papers that only mention
+        the name.
+      </small>
+      <fieldset disabled={!!opt.private}>
+        <label>
+          How far should we search?
+          <select
+            value={expanded ? "deep" : "quick"}
+            onChange={(e) => setExpanded(e.target.value === "deep")}
+          >
+            <option value="deep">Deep search · up to 12 full texts</option>
+            <option value="quick">Quick search · up to 4 full texts</option>
+          </select>
+        </label>
+        <small>
+          {expanded
+            ? "Follow extra citation links and recommendations when available. Useful for finding reported limitations."
+            : "Check fewer full texts for a faster first look. Some studies and limitations may be missed."}
+        </small>
+        <label>
+          Want links to free copies?
+          <input
+            type="email"
+            placeholder="Contact email (optional)"
+            autoComplete="off"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </label>
+        <small>
+          Unpaywall needs your email to look up open copies of up to five
+          papers. Leave blank to skip. PDFs aren’t downloaded.
+        </small>
+      </fieldset>
+      {opt.private && (
+        <small>Only Zotero is searched. Public lookups are off.</small>
+      )}
+      <button
+        type="button"
+        className="back"
+        onClick={() => {
+          setAlias("");
+          setEmail("");
+          setExpanded(true);
+        }}
+      >
+        Reset to defaults
+      </button>
+      <button disabled={busy} className="primary">
+        {query.trim() ? "Apply and find papers" : "Apply to next search"}
+      </button>
+    </form>
+  );
+}
+
+function Settings({ opt, set, enabled, ai }) {
   function field(key, title, type = "text") {
     return (
       <label>
@@ -88,17 +190,7 @@ function Settings({ opt, set, enabled }) {
   }
   return (
     <div className="settings">
-      <p className="kicker">Paper discovery</p>
-      {field("alias", "Alternate dataset name")}
-      {field("email", "Unpaywall contact email (optional)", "email")}
-      <small>
-        Only Unpaywall receives this email when looking for open copies.
-      </small>
-      {field(
-        "expanded",
-        "Expanded discovery and deeper full-text checks",
-        "checkbox",
-      )}
+      <Connection ai={ai} ragflow={opt.ragflow} />
       <p className="kicker">Zotero</p>
       <select
         aria-label="Library"
@@ -137,11 +229,11 @@ function Settings({ opt, set, enabled }) {
         "Local semantic search (downloads model on first use)",
         "checkbox",
       )}
-      {field("model", "Local Ollama model (optional)")}
+
       {enabled ? (
         field(
           "ragflow",
-          "Also send dataset and question to RAGFlow",
+          "Use RAGFlow with local answers and excerpts only",
           "checkbox",
         )
       ) : (
@@ -255,7 +347,6 @@ function Limitations({ paper }) {
 
 function App() {
   const [opt, set] = useState({ expanded: true }),
-    [enabled, enable] = useState(false),
     [modal, show] = useState(""),
     [upload, mode] = useState(false),
     [query, type] = useState(""),
@@ -268,12 +359,13 @@ function App() {
     [tab, view] = useState("All papers"),
     [question, setQuestion] = useState(""),
     [answers, answer] = useState(null);
+  const ai = useConnection();
   const panel = useRef();
+  const keyInput = useRef();
+  const isClaude = ai.provider === "claude";
   useEffect(() => {
-    api("options")
-      .then((data) => enable(data.ragflow))
-      .catch(() => fail("Could not connect to the local server."));
-  }, []);
+    answer(null);
+  }, [ai.provider, ai.model, ai.local]);
   async function run(label, fn) {
     if (busy) return;
     wait(label);
@@ -294,16 +386,21 @@ function App() {
     view("All papers");
     fail("");
   }
-  function find(q, sample = false, source = upload ? seed : "") {
+  function find(q, sample = false, source = upload ? seed : "", options = opt) {
     reset();
     run("Checking papers and citations…", async () => {
-      if (!sample && opt.library === "file" && !opt.csl)
+      if (!sample && options.library === "file" && !options.csl)
         throw Error("Choose a CSL JSON file in Settings.");
       const data = await api(
         "search",
         sample
           ? { sample: true }
-          : { ...opt, query: q, seed: source, model: "" },
+          : {
+              ...options,
+              query: q,
+              seed: source,
+              email: options.private ? "" : options.email,
+            },
       );
       display({ ...data, sample });
       requestAnimationFrame(() =>
@@ -324,21 +421,57 @@ function App() {
       type(data.choices[0]?.name || "");
     });
   }
-  function ask(questionText) {
+  function ask(questionText, key = "") {
     const question = questionText.trim();
-    if (!question || busy) return;
+    if (!question || busy || !ai.ready) return;
+    if ((ai.provider === "key" || isClaude) && !key) {
+      setQuestion(question);
+      answer(null);
+      show("Ask with API key");
+      return;
+    }
+    const session = ai.phase === "plan" ? ai.session.current : "";
+    const remote = !!session || !!key;
+    if (
+      session &&
+      !window.confirm(
+        "Send this question, paper titles and up to six evidence passages to OpenAI? They may include private PDF or Zotero excerpts. " +
+          (ai.phase === "plan"
+            ? "This uses your ChatGPT plan or credits."
+            : "This uses separately billed API credits."),
+      )
+    )
+      return;
     setQuestion(question);
     answer(null);
-    run("Ranking passages…", async () =>
-      answer(
-        await api("ask", {
-          question,
-          id: result.id,
-          model: opt.model,
-          hybrid: opt.hybrid,
-          ragflow: opt.ragflow,
-        }),
-      ),
+    run(
+      isClaude
+        ? "Asking Claude…"
+        : remote
+          ? "Asking OpenAI…"
+          : ai.provider === "qwen"
+            ? "Asking Qwen…"
+            : ai.provider === "ollama"
+              ? "Asking Ollama…"
+              : "Ranking passages…",
+      async () =>
+        answer(
+          await api(
+            "ask",
+            {
+              question,
+              provider: ai.provider,
+              id: result.id,
+              model: ai.provider === "ollama" ? ai.local : "",
+              consent: remote ? "yes" : "",
+              remote_model: session ? ai.model : "",
+              hybrid: opt.hybrid,
+              ragflow: !remote && opt.ragflow,
+            },
+            session,
+            key,
+          ),
+        ),
     );
   }
   const papers = result?.papers || [];
@@ -348,7 +481,10 @@ function App() {
     "Possible reuse": papers.filter((p) => p.use).length,
   };
   const searchable = papers.filter((p) => p.searchable);
+  const otherStudies = papers.filter((p) => p.study_context);
   const prompts = [];
+  if (otherStudies.length)
+    prompts.push("What limitations did the cited papers report?");
   if (counts["Possible reuse"])
     prompts.push("Which studies used this dataset?");
   if (searchable.some((p) => p.evidence.Specifications?.length))
@@ -359,14 +495,14 @@ function App() {
     )
   )
     prompts.push("What limitations or errors were reported?");
-  const noText = !searchable.length && !opt.ragflow;
+  const noText = !searchable.length && !otherStudies.length && !opt.ragflow;
   const back = (
     <button className="back" onClick={() => view("All papers")}>
       View all papers <ArrowRight />
     </button>
   );
   const addText = papers.length
-    ? "Open Evidence and sources on a relevant paper and attach its PDF, or search again with an alternate dataset name in Settings."
+    ? "Open Evidence and sources on a relevant paper and attach its PDF, or search again with an alternate dataset name in Search options."
     : "Try another name or DOI.";
   const selected = paper?.choices.find((c) => c.name === query);
   const attached = upload && paper;
@@ -398,11 +534,18 @@ function App() {
             <BookOpen /> <span>Guide</span>
           </button>
           <button
+            aria-label="Search options"
+            className="nav-search"
+            onClick={() => show("Search options")}
+          >
+            <SlidersHorizontal /> <span>Search options</span>
+          </button>
+          <button
             aria-label="Settings"
             className="pill"
             onClick={() => show("Settings")}
           >
-            <SlidersHorizontal /> <span>Settings</span>
+            <Gear /> <span>Settings</span>
           </button>
         </nav>
       </header>
@@ -545,6 +688,14 @@ function App() {
                   </div>
                 </>
               )}
+              <button
+                type="button"
+                className="search-options"
+                onClick={() => show("Search options")}
+              >
+                <SlidersHorizontal />
+                Search options
+              </button>
             </form>
             {opt.private && <small>Zotero only</small>}
             {busy && !result && (
@@ -632,14 +783,14 @@ function App() {
             {error && <p role="alert">{error}</p>}
             {tab === "Ask" ? (
               <>
-                <p>
-                  {searchable.length
-                    ? `Ask searches passages from ${searchable.length} paper${searchable.length === 1 ? "" : "s"} with description or experimental evidence. `
-                    : "No searchable description or experimental passages yet. "}
-                  {opt.model
-                    ? "Ollama can draft a cited answer."
-                    : "Results show source excerpts. For a written answer, set a local Ollama model in Settings."}
-                </p>
+                <div className="ask-heading">
+                  <h3>Ask about the papers</h3>
+                  <small>
+                    {searchable.length} with description or reuse evidence ·{" "}
+                    {otherStudies.length} related with unverified use
+                  </small>
+                </div>
+                <Connection ai={ai} ragflow={opt.ragflow} busy={!!busy} />
                 {noText ? (
                   <>
                     <p>{addText}</p>
@@ -668,7 +819,7 @@ function App() {
                         disabled={!!busy}
                       />
                       <button
-                        disabled={!!busy || !question.trim()}
+                        disabled={!!busy || !ai.ready || !question.trim()}
                         className="primary"
                       >
                         Ask <ArrowRight />
@@ -679,7 +830,7 @@ function App() {
                         <button
                           className="pill"
                           key={q}
-                          disabled={!!busy}
+                          disabled={!!busy || !ai.ready}
                           onClick={() => ask(q)}
                         >
                           {q}
@@ -694,11 +845,31 @@ function App() {
                       <p key={w}>{w}</p>
                     ))}
                     {answers.claims.length > 0 && (
-                      <h3>Ollama draft · check citations</h3>
+                      <h3>{answers.source} answer</h3>
                     )}
                     {answers.claims.map(([claim, id], i) => (
                       <p key={i}>
-                        {claim} [{id}]
+                        {answers.rows[id - 1]?.unverified && (
+                          <strong>Dataset use unverified · </strong>
+                        )}
+                        {claim}{" "}
+                        <button
+                          type="button"
+                          className="citation"
+                          aria-label={"Read source " + id}
+                          onClick={() => {
+                            const sources =
+                              document.getElementById("answer-sources");
+                            sources.open = true;
+                            const target = document.getElementById(
+                              "source-" + id,
+                            );
+                            target.focus({ preventScroll: true });
+                            target.scrollIntoView({ block: "center" });
+                          }}
+                        >
+                          [{id}]
+                        </button>
                       </p>
                     ))}
                     {!answers.rows.length && !answers.extra.length && (
@@ -707,17 +878,31 @@ function App() {
                         paper or attach its full text.
                       </p>
                     )}
-                    {answers.rows.map((r, i) => (
-                      <article key={i}>
-                        <strong>
-                          [{i + 1}] {r.group}
-                        </strong>
-                        <blockquote>
-                          <Evidence text={r.text} use={r.use} />
-                        </blockquote>
-                        <a href={r.url || undefined}>{r.title}</a>
-                      </article>
-                    ))}
+                    {answers.rows.length > 0 && (
+                      <details
+                        id="answer-sources"
+                        open={!answers.claims.length}
+                      >
+                        <summary>
+                          Source passages ({answers.rows.length})
+                        </summary>
+                        {answers.rows.map((r, i) => (
+                          <article
+                            key={i}
+                            tabIndex={-1}
+                            id={"source-" + (i + 1)}
+                          >
+                            <strong>
+                              [{i + 1}] {r.group}
+                            </strong>
+                            <blockquote>
+                              <Evidence text={r.text} use={r.use} />
+                            </blockquote>
+                            <a href={r.url || undefined}>{r.title}</a>
+                          </article>
+                        ))}
+                      </details>
+                    )}
                     {answers.extra.map((r, i) => (
                       <article key={i}>
                         <strong>RAGFlow · unverified · {r.title}</strong>
@@ -740,7 +925,7 @@ function App() {
                 {!rows.length && tab === "All papers" && (
                   <p>
                     No matches. Check Search sources or try another name in
-                    Settings.
+                    Search options.
                   </p>
                 )}
                 {!rows.length &&
@@ -858,16 +1043,68 @@ function App() {
       </main>
       {modal && (
         <Dialog title={modal} close={() => show("")}>
-          {modal === "Saved" ? (
+          {modal === "Search options" ? (
+            <SearchOptions
+              opt={opt}
+              set={set}
+              query={query}
+              find={find}
+              busy={busy}
+              close={() => show("")}
+            />
+          ) : modal === "Ask with API key" ? (
+            <>
+              <p>{question}</p>
+              <p>
+                Send this question, paper titles and up to six passages to{" "}
+                {isClaude
+                  ? "Anthropic using Claude Sonnet 4.6"
+                  : "OpenAI using GPT-4.1 mini"}
+                ? These may include private PDF or Zotero excerpts. API charges
+                apply.
+              </p>
+              <label>
+                {isClaude ? "Anthropic" : "OpenAI"} API key for this request
+                <input
+                  ref={keyInput}
+                  type="password"
+                  autoComplete="off"
+                  spellCheck={false}
+                  maxLength={700}
+                  placeholder={isClaude ? "sk-ant-…" : "sk-…"}
+                />
+              </label>
+              <small>
+                Only this question will use the key. Decline any browser offer
+                to save it.
+              </small>
+              <button
+                className="primary"
+                onClick={() => {
+                  const field = keyInput.current;
+                  if (!field.value.trim()) {
+                    field.focus();
+                    return;
+                  }
+                  const key = field.value.trim();
+                  field.value = "";
+                  show("");
+                  ask(question, key);
+                }}
+              >
+                Send once
+              </button>
+            </>
+          ) : modal === "Saved" ? (
             <ReadingList list={list} />
           ) : modal === "Settings" ? (
-            <Settings opt={opt} set={set} enabled={enabled} />
+            <Settings ai={ai} opt={opt} set={set} enabled={ai.ragflow} />
           ) : (
             <>
               <h3>Start with a dataset</h3>
               <p>
                 Search a name, accession, DOI or Zenodo record link. Add an
-                alternate name in Settings if researchers use a nickname.
+                alternate name in Search options if researchers use a nickname.
               </p>
               <h3>Or start with a paper</h3>
               <p>
@@ -885,13 +1122,17 @@ function App() {
               <p>
                 Saved keeps bookmarks and excerpts across searches in this
                 browser. Remove them from Saved when finished. Ask ranks
-                passages from descriptions and possible reuse studies.
+                passages from descriptions and possible reuse studies. For
+                questions about limitations it also checks cited studies, with
+                unverified use labeled separately.
               </p>
             </>
           )}
-          <button className="primary" onClick={() => show("")}>
-            Done
-          </button>
+          {modal !== "Search options" && (
+            <button className="primary" onClick={() => show("")}>
+              {modal === "Ask with API key" ? "Cancel" : "Done"}
+            </button>
+          )}
         </Dialog>
       )}
     </>

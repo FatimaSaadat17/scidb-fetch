@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "scidb-fetch"
-version = "1.2.0.dev0"
+version = "1.2.0.dev1"
 description = "Download Science Data Bank and Zenodo datasets and optionally explore related research papers"
 readme = "PYPI.md"
 authors = [{name = "Fatima Ali"}]
@@ -31,7 +31,7 @@ Releases = "https://github.com/FatimaSaadat17/scidb-fetch/releases"
 
 [project.optional-dependencies]
 test = ["pytest>=7"]
-research = ["flask>=3.1,<4", "pypdf>=6", "model2vec>=0.5,<1", "numpy>=1.26"]
+research = ["PyJWT[crypto]>=2.10.1,<3", "flask>=3.1,<4", "pypdf>=6", "model2vec>=0.5,<1", "numpy>=1.26"]
 
 [project.scripts]
 scidb-fetch = "scidb_fetch.cli:main"

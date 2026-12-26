@@ -12,7 +12,7 @@ Download selected files from [Science Data Bank](https://www.scidb.cn/) and
 [Zenodo](https://zenodo.org/) to your computer or Google Drive. Preview files,
 resume interrupted transfers and extract archives from Python or the command line.
 
-> **Work in progress · v1.2.0.dev0**
+> **Work in progress · v1.2.0.dev1**
 >
 > This checkout adds an optional research dashboard. The downloader still works
 > on its own. The preview has not been published to PyPI.
@@ -49,11 +49,11 @@ Search for papers that describe or use a dataset. The dashboard runs locally
 and includes a prebuilt React interface. You can try it without an AI account,
 an API key or a dataset download.
 
-From the repository root on macOS or Linux, run the following in a new terminal.
-If you already have the checkout, start with the virtual environment commands.
+On macOS or Linux, open a terminal in the folder where you want to clone the project.
+If you already have the repository, run `git fetch origin` and `git switch preview/ask-1.2.0.dev1` inside it, then start at the virtual environment step.
 
 ```sh
-git clone https://github.com/FatimaSaadat17/scidb-fetch.git
+git clone --branch preview/ask-1.2.0.dev1 https://github.com/FatimaSaadat17/scidb-fetch.git
 cd scidb-fetch
 python3.12 -m venv .venv
 source .venv/bin/activate
@@ -77,8 +77,9 @@ run `scidb-research` again.
 
 **Preview limitations.** Public searches send search terms to scholarly indexes.
 PDF parsing runs locally. Incomplete indexing and missing full text can hide
-studies or limitations. A match is a lead to verify. **Ask** returns source
-passages by default. Optional Ollama and RAGFlow connections require separate setup.
+studies or limitations. A match is a lead to verify. **Ask** uses an installed Qwen model when
+available and otherwise starts in excerpts-only mode. [Choose how Ask answers](research/README.md#choose-how-ask-answers)
+to use ChatGPT, Claude or a different local model.
 
 See the [research guide](research/README.md) for privacy, Zotero, model setup and
 testing instructions. The [changelog](CHANGELOG.md) summarizes this preview.
@@ -386,7 +387,7 @@ If you have a built wheel, you can install it instead. Replace the path
 below with the actual location of your `.whl` file.
 
 ```sh
-python -m pip install "/path/to/dist/scidb_fetch-1.2.0.dev0-py3-none-any.whl"
+python -m pip install "/path/to/dist/scidb_fetch-1.2.0.dev1-py3-none-any.whl"
 ```
 
 ## Development and packaging
