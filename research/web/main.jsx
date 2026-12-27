@@ -1,3 +1,4 @@
+import { datasetPattern } from "./mentions.mjs";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -78,97 +79,30 @@ function Dialog({ title, close, children }) {
     </dialog>
   );
 }
-function SearchOptions({ opt, set, query, find, close, busy }) {
-  const [alias, setAlias] = useState(opt.alias || "");
-  const [email, setEmail] = useState(opt.email || "");
-  const [expanded, setExpanded] = useState(opt.expanded);
-  return (
-    <form
-      className="settings discovery"
-      onSubmit={(e) => {
-        e.preventDefault();
-        const next = {
-          ...opt,
-          alias: alias.trim(),
-          email: email.trim(),
-          expanded,
-        };
-        set(next);
-        close();
-        if (query.trim()) find(query, false, undefined, next);
-      }}
-    >
-      <p>
-        These options change which papers we look for. You can leave them as
-        they are for most searches.
-      </p>
-      <label>
-        Does the dataset have another name?
-        <input
-          type="text"
-          value={alias}
-          placeholder="For example, RCLD"
-          maxLength={80}
-          onChange={(e) => setAlias(e.target.value)}
-        />
+function SearchOptions({opt,set,open,busy}) {
+  return <fieldset className="discovery" id="search-options" hidden={!open} disabled={busy}>
+    <label>Alternate dataset name
+      <input type="text" value={opt.alias || ""} placeholder="e.g. RCLD" maxLength={80}
+        onChange={e=>set({...opt,alias:e.target.value})}/>
+    </label>
+    {!opt.private && <>
+      <label>Search depth
+        <select value={opt.expanded ? "deep" : "quick"} onChange={e=>set({...opt,expanded:e.target.value==="deep"})}>
+          <option value="deep">Deep · up to 12 full texts</option>
+          <option value="quick">Quick · up to 4 full texts</option>
+        </select>
       </label>
-      <small>
-        When searching by DOI, add a nickname to catch papers that only mention
-        the name.
-      </small>
-      <fieldset disabled={!!opt.private}>
-        <label>
-          How far should we search?
-          <select
-            value={expanded ? "deep" : "quick"}
-            onChange={(e) => setExpanded(e.target.value === "deep")}
-          >
-            <option value="deep">Deep search · up to 12 full texts</option>
-            <option value="quick">Quick search · up to 4 full texts</option>
-          </select>
-        </label>
-        <small>
-          {expanded
-            ? "Follow extra citation links and recommendations when available. Useful for finding reported limitations."
-            : "Check fewer full texts for a faster first look. Some studies and limitations may be missed."}
-        </small>
-        <label>
-          Want links to free copies?
-          <input
-            type="email"
-            placeholder="Contact email (optional)"
-            autoComplete="off"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </label>
-        <small>
-          Unpaywall needs your email to look up open copies of up to five
-          papers. Leave blank to skip. PDFs aren’t downloaded.
-        </small>
-      </fieldset>
-      {opt.private && (
-        <small>Only Zotero is searched. Public lookups are off.</small>
-      )}
-      <button
-        type="button"
-        className="back"
-        onClick={() => {
-          setAlias("");
-          setEmail("");
-          setExpanded(true);
-        }}
-      >
-        Reset to defaults
-      </button>
-      <button disabled={busy} className="primary">
-        {query.trim() ? "Apply and find papers" : "Apply to next search"}
-      </button>
-    </form>
-  );
+      <label>Unpaywall email
+        <input type="email" autoComplete="off" placeholder="Optional" value={opt.email || ""}
+          onChange={e=>set({...opt,email:e.target.value})}/>
+      </label>
+    </>}
+    <small>{opt.private ? "Only your Zotero library is searched." : "Search checks research indexes. Adding an email shares it with Unpaywall to find free copies."} Model selection only affects Ask.</small>
+    <button type="button" onClick={()=>set({...opt,alias:"",email:"",expanded:true})}>Reset</button>
+  </fieldset>
 }
 
-function Settings({ opt, set, enabled, ai }) {
+function Settings({ opt, set, enabled, ai, busy }) {
   function field(key, title, type = "text") {
     return (
       <label>
@@ -190,7 +124,7 @@ function Settings({ opt, set, enabled, ai }) {
   }
   return (
     <div className="settings">
-      <Connection ai={ai} ragflow={opt.ragflow} />
+      <p className="kicker">Ask model</p><Connection ai={ai} ragflow={opt.ragflow} busy={busy} />
       <p className="kicker">Zotero</p>
       <select
         aria-label="Library"
@@ -244,18 +178,35 @@ function Settings({ opt, set, enabled, ai }) {
     </div>
   );
 }
-// Highlight only the sentence selected by the evidence extractor.
-function Evidence({ text, use }) {
+function Mentions({ text, pattern }) {
+  if (!text || !pattern) return text;
+  return text.split(pattern).map((part, i) =>
+    i % 2 ? (
+      <strong className="dataset-name" key={i}>
+        {part}
+      </strong>
+    ) : (
+      part
+    ),
+  );
+}
+
+// Only the extractor's usage sentence gets the green background.
+function Evidence({ text, use, pattern }) {
   const sentence = use?.split(" · ").slice(1).join(" · ");
-  if (!sentence || !text) return text;
-  const normalized = text.replace(/\s+/g, " ");
-  const start = normalized.indexOf(sentence);
-  if (start < 0) return text;
+  const normalized = text?.replace(/\s+/g, " ");
+  const start = sentence && normalized ? normalized.indexOf(sentence) : -1;
+  if (start < 0) return <Mentions text={text} pattern={pattern} />;
   return (
     <>
-      {normalized.slice(0, start)}
-      <strong className="usage">{sentence}</strong>
-      {normalized.slice(start + sentence.length)}
+      <Mentions text={normalized.slice(0, start)} pattern={pattern} />
+      <mark className="usage">
+        <Mentions text={sentence} pattern={pattern} />
+      </mark>
+      <Mentions
+        text={normalized.slice(start + sentence.length)}
+        pattern={pattern}
+      />
     </>
   );
 }
@@ -272,9 +223,14 @@ function DatasetDescription({ result }) {
     <div className="dataset-summary">
       {description && (
         <p>
-          {expanded || description.length <= 320
-            ? description
-            : description.slice(0, 320) + "…"}{" "}
+          <Mentions
+            pattern={result.pattern}
+            text={
+              expanded || description.length <= 320
+                ? description
+                : description.slice(0, 320) + "…"
+            }
+          />{" "}
           {description.length > 320 && (
             <button className="inline" onClick={() => setExpanded(!expanded)}>
               {expanded ? "Show less" : "Read more"}
@@ -309,7 +265,7 @@ function limitationPriority(paper) {
   if (paper.evidence[study]?.length) return 1;
   return 0;
 }
-function Limitations({ paper }) {
+function Limitations({ paper, pattern }) {
   const direct = paper.evidence[limits] || [];
   const caveats = paper.evidence[study] || [];
   return (
@@ -319,7 +275,7 @@ function Limitations({ paper }) {
         <ul>
           {direct.map((t) => (
             <li key={t}>
-              <Evidence text={t} use={paper.use} />
+              <Evidence pattern={pattern} text={t} use={paper.use} />
             </li>
           ))}
         </ul>
@@ -336,7 +292,9 @@ function Limitations({ paper }) {
           <strong>Study caveats · link to this dataset unclear</strong>
           <ul>
             {caveats.map((t) => (
-              <li key={t}>{t}</li>
+              <li key={t}>
+                <Mentions text={t} pattern={pattern} />
+              </li>
             ))}
           </ul>
         </>
@@ -347,6 +305,7 @@ function Limitations({ paper }) {
 
 function App() {
   const [opt, set] = useState({ expanded: true }),
+    [filters, toggleFilters] = useState(false),
     [modal, show] = useState(""),
     [upload, mode] = useState(false),
     [query, type] = useState(""),
@@ -402,7 +361,16 @@ function App() {
               email: options.private ? "" : options.email,
             },
       );
-      display({ ...data, sample });
+      display({
+        ...data,
+        sample,
+        pattern: datasetPattern(
+          data.title,
+          data.doi,
+          sample ? "" : q,
+          sample ? "" : options.alias,
+        ),
+      });
       requestAnimationFrame(() =>
         panel.current?.scrollIntoView({ block: "start" }),
       );
@@ -534,13 +502,6 @@ function App() {
             <BookOpen /> <span>Guide</span>
           </button>
           <button
-            aria-label="Search options"
-            className="nav-search"
-            onClick={() => show("Search options")}
-          >
-            <SlidersHorizontal /> <span>Search options</span>
-          </button>
-          <button
             aria-label="Settings"
             className="pill"
             onClick={() => show("Settings")}
@@ -569,7 +530,7 @@ function App() {
               </>
             )}
             <form
-              className="search"
+              className="search" onInvalid={e=>{if (e.target.type==="email") toggleFilters(true)}}
               onSubmit={(e) => {
                 e.preventDefault();
                 find(query);
@@ -596,6 +557,12 @@ function App() {
                     {name}
                   </button>
                 ))}
+                <button type="button" aria-label="Search options" title="Search options"
+                  className="search-options" aria-controls="search-options" aria-expanded={filters}
+                  data-active={!!(opt.alias || (!opt.private && (opt.email || !opt.expanded)))}
+                  onClick={()=>toggleFilters(!filters)}>
+                  <SlidersHorizontal/><span>Search options</span>
+                </button>
               </div>
               {upload && !paper ? (
                 <label
@@ -688,14 +655,7 @@ function App() {
                   </div>
                 </>
               )}
-              <button
-                type="button"
-                className="search-options"
-                onClick={() => show("Search options")}
-              >
-                <SlidersHorizontal />
-                Search options
-              </button>
+              <SearchOptions opt={opt} set={set} busy={!!busy} open={filters}/>
             </form>
             {opt.private && <small>Zotero only</small>}
             {busy && !result && (
@@ -783,14 +743,14 @@ function App() {
             {error && <p role="alert">{error}</p>}
             {tab === "Ask" ? (
               <>
-                <div className="ask-heading">
+                <div className="ask-heading"><div>
                   <h3>Ask about the papers</h3>
                   <small>
                     {searchable.length} with description or reuse evidence ·{" "}
                     {otherStudies.length} related with unverified use
                   </small>
                 </div>
-                <Connection ai={ai} ragflow={opt.ragflow} busy={!!busy} />
+                <Connection ai={ai} ragflow={opt.ragflow} busy={!!busy} /></div>
                 {noText ? (
                   <>
                     <p>{addText}</p>
@@ -896,7 +856,11 @@ function App() {
                               [{i + 1}] {r.group}
                             </strong>
                             <blockquote>
-                              <Evidence text={r.text} use={r.use} />
+                              <Evidence
+                                pattern={result.pattern}
+                                text={r.text}
+                                use={r.use}
+                              />
                             </blockquote>
                             <a href={r.url || undefined}>{r.title}</a>
                           </article>
@@ -917,7 +881,7 @@ function App() {
                 {tab === "Possible reuse" && (
                   <p>
                     {rows.length
-                      ? "Studies with reported limitations or errors appear first. Bold text shows possible dataset use. Verify the dataset version before citing it."
+                      ? "Studies with reported limitations or errors appear first. Bold names show mentions. Green shading marks possible use. Verify the dataset version before citing it."
                       : "No other study explicitly linked this dataset to an experiment in the text checked. A citation alone is insufficient. " +
                         addText}
                   </p>
@@ -965,10 +929,16 @@ function App() {
                     </small>
                     {p.use && (
                       <blockquote>
-                        <Evidence text={p.use} use={p.use} />
+                        <Evidence
+                          pattern={result.pattern}
+                          text={p.use}
+                          use={p.use}
+                        />
                       </blockquote>
                     )}
-                    {tab === "Possible reuse" && <Limitations paper={p} />}
+                    {tab === "Possible reuse" && (
+                      <Limitations paper={p} pattern={result.pattern} />
+                    )}
                     <details>
                       <summary>Evidence and sources</summary>
                       {Object.entries(p.evidence).map(
@@ -982,7 +952,11 @@ function App() {
                               <strong>{k}</strong>
                               {v.map((t) => (
                                 <blockquote key={t}>
-                                  <Evidence text={t} use={p.use} />
+                                  <Evidence
+                                    pattern={result.pattern}
+                                    text={t}
+                                    use={p.use}
+                                  />
                                 </blockquote>
                               ))}
                             </div>
@@ -995,11 +969,20 @@ function App() {
                             p.use.split(" · ").slice(1).join(" · "),
                           ) && (
                           <blockquote>
-                            <Evidence text={p.use} use={p.use} />
+                            <Evidence
+                              pattern={result.pattern}
+                              text={p.use}
+                              use={p.use}
+                            />
                           </blockquote>
                         )}
+                      {p.abstract && <strong>Abstract</strong>}
                       <p>
-                        <Evidence text={p.abstract || p.source} use={p.use} />
+                        <Evidence
+                          pattern={result.pattern}
+                          text={p.abstract || p.source}
+                          use={p.use}
+                        />
                       </p>
                       <small>{p.reasons.join(" · ")}</small>
                       {p.open && (
@@ -1043,16 +1026,7 @@ function App() {
       </main>
       {modal && (
         <Dialog title={modal} close={() => show("")}>
-          {modal === "Search options" ? (
-            <SearchOptions
-              opt={opt}
-              set={set}
-              query={query}
-              find={find}
-              busy={busy}
-              close={() => show("")}
-            />
-          ) : modal === "Ask with API key" ? (
+          {modal === "Ask with API key" ? (
             <>
               <p>{question}</p>
               <p>
@@ -1098,13 +1072,13 @@ function App() {
           ) : modal === "Saved" ? (
             <ReadingList list={list} />
           ) : modal === "Settings" ? (
-            <Settings ai={ai} opt={opt} set={set} enabled={ai.ragflow} />
+            <Settings busy={!!busy} ai={ai} opt={opt} set={set} enabled={ai.ragflow} />
           ) : (
             <>
               <h3>Start with a dataset</h3>
               <p>
                 Search a name, accession, DOI or Zenodo record link. Add an
-                alternate name in Search options if researchers use a nickname.
+                alternate name in Search options if researchers use a nickname. Search checks paper indexes and available text. Your Ask model only reads retrieved evidence when you ask a question.
               </p>
               <h3>Or start with a paper</h3>
               <p>
@@ -1114,10 +1088,10 @@ function App() {
               </p>
               <h3>Check the evidence</h3>
               <p>
-                Original papers appear under the search bar. Possible reuse
-                requires experimental language near the dataset name or ID.
-                Verify the version and passage yourself. Citations alone do not
-                establish reuse.
+                Bold text marks dataset names and identifiers. Green shading
+                marks possible use. Possible reuse requires experimental
+                language near the dataset name or ID. Verify the version and
+                passage yourself. Citations alone do not establish reuse.
               </p>
               <p>
                 Saved keeps bookmarks and excerpts across searches in this
@@ -1128,11 +1102,10 @@ function App() {
               </p>
             </>
           )}
-          {modal !== "Search options" && (
+          
             <button className="primary" onClick={() => show("")}>
               {modal === "Ask with API key" ? "Cancel" : "Done"}
             </button>
-          )}
         </Dialog>
       )}
     </>

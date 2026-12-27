@@ -547,8 +547,11 @@ input {
     padding: 9px 0;
   }
 }
+.dataset-name {
+  font-weight: 850;
+}
 .usage {
-  font-weight: 750;
+  font-weight: 600;
   color: var(--green);
   background: #e3ebd185;
 }
@@ -623,7 +626,7 @@ input {
   margin: 0;
   padding-left: 18px;
 }
-.limitations strong:not(.usage) {
+.limitations > strong {
   display: block;
 }
 .limitations > strong:not(:first-child) {

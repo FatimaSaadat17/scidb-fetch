@@ -69,8 +69,9 @@ run `scidb-research` again.
 2. Search for `CIFAR-10`, a dataset DOI or an accession number. You can also
    **Upload paper** and check the suggested dataset before searching.
 3. Look below the search bar for the original paper and description when available.
-   **Possible reuse** shows the matching sentence in bold and lists reported
-   limitations. Check the source and dataset version before citing a result.
+   Open **Evidence and sources** to read the abstract. Bold names and identifiers
+   show mentions. Green shading marks sentences suggesting dataset use. A mention
+   alone does not establish reuse. Check the source and dataset version before citing a result.
 4. Select **Save** on a paper. Open **Saved** beside **Guide** to export notes or
    Zotero RIS references. Saved references and excerpts remain in this browser
    until you remove them.
