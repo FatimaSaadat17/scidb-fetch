@@ -1,3 +1,4 @@
+import { AddToZotero } from "./Zotero";
 import React, { useState } from "react";
 import { ArrowUpRight, Trash2 } from "lucide-react";
 
@@ -95,7 +96,7 @@ function download(entries, ris) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-export function ReadingList({ list }) {
+export function ReadingList({ list, z }) {
   return (
     <div className="reading">
       <p>
@@ -114,6 +115,8 @@ export function ReadingList({ list }) {
           </button>
         </div>
       )}
+      {list.saved.length > 0 && <AddToZotero z={z} papers={list.saved} bulk />}
+      {z.error && <small role="alert">{z.error}</small>}
       {list.saved.map((p) => (
         <article key={p.id}>
           <small>{[p.year, p.dataset].filter(Boolean).join(" · ")}</small>
@@ -132,6 +135,7 @@ export function ReadingList({ list }) {
               <Trash2 />
             </button>
           </div>
+          <AddToZotero z={z} papers={[p]} />
           <details>
             <summary>Saved evidence</summary>
             <p>{p.notes}</p>

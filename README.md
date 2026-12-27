@@ -73,7 +73,7 @@ run `scidb-research` again.
    show mentions. Green shading marks sentences suggesting dataset use. A mention
    alone does not establish reuse. Check the source and dataset version before citing a result.
 4. Select **Save** on a paper. Open **Saved** beside **Guide** to export notes or
-   Zotero RIS references. Saved references and excerpts remain in this browser
+   Zotero RIS references. For direct imports, follow the [optional Zotero setup](research/README.md#optional-direct-import). Saved references and excerpts remain in this browser
    until you remove them.
 
 **Preview limitations.** Public searches send search terms to scholarly indexes.

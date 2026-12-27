@@ -1,127 +1,118 @@
-"""Zotero tests use synthetic records and never contact a researcher's library."""
+"""Offline checks for OAuth, metadata-only imports and RIS."""
 
-import json
 from unittest.mock import Mock
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 import requests
 
-from research import engine as e
-from research import zotero as z
+from research import engine, zotero as z
+from research.app import app
+
+RIS = "TY  - JOUR\nTI  - Testing\nAU  - Mei Chen\nDO  - 10.1234/example\nAB  - private\nER  - "
 
 
-def test_csl_merge_and_evidence(monkeypatch):
-    monkeypatch.setattr(
-        requests.Session,
-        "request",
-        lambda *a, **kw: pytest.fail("Unexpected network request"),
+@pytest.fixture
+def browser(monkeypatch):
+    monkeypatch.setenv("ZOTERO_CLIENT_KEY", "app")
+    monkeypatch.setenv("ZOTERO_CLIENT_SECRET", "secret")
+    monkeypatch.setitem(app.config, "SERVER_NAME", z.HOST)
+    client = app.test_client()
+    client.environ_base.update(HTTP_X_RESEARCH="1", HTTP_HOST=z.HOST)
+    yield client
+    z.sessions.clear()
+
+
+def reply(text="", status=200, body=None):
+    result = Mock(status_code=status, text=text)
+    result.json.return_value = body
+    return result
+
+
+def connect(browser, monkeypatch):
+    post = Mock(
+        side_effect=[
+            reply("oauth_token=temp&oauth_token_secret=temporarySecret"),
+            reply("userID=42&oauth_token_secret=privateKey"),
+        ]
     )
-    r = e.sample()
-    paper = r.papers[0]
-    record = {
-        "type": "article-journal",
-        "title": "Independent evaluation",
-        "DOI": "10.1234/STUDY",
-        "issued": {"date-parts": [[2025]]},
-        "author": [{"given": "Anne", "family": "Example"}],
-        "abstract": "We trained on RCLD to predict landslides. We observed class imbalance in this dataset.",
-    }
-    rows = [
-        record,
-        record,
-        {
-            "title": "Another title",
-            "type": "article-journal",
-            "DOI": "https://doi.org/" + paper.doi,
-        },
-        {"type": "article-journal", "title": "Unrelated"},
-    ]
-    result = z.enrich(r, "RCLD", raw=json.dumps(rows).encode())
-    assert len(r.papers) == 1 and len(result.papers) == 2
-    assert result.papers[0].evidence == paper.evidence
-    p = result.papers[1]
+    monkeypatch.setattr(requests, "post", post)
+    data = browser.post("/api/zotero/start").json
+    params = parse_qs(urlsplit(data["url"]).query)
+    assert params["write_access"] == ["1"] and params["all_groups"] == ["none"]
+    assert "temporarySecret" not in str(data)
+    browser.environ_base["HTTP_X_ZOTERO_SESSION"] = data["session"]
+    callback = "/zotero/callback?oauth_token=temp&oauth_verifier=code"
     assert (
-        p.year == 2025
-        and p.use.startswith("Zotero abstract")
-        and p.authors == ["Anne Example"]
+        app.test_client().get(callback, base_url="http://" + z.HOST).status_code == 400
     )
-    assert "imbalance" in p.evidence["Reported limits and errors"][0]
-    assert "Zotero CSL" in p.reasons and p.doi == "10.1234/study"
-    output = z.ris([p])
-    assert "TY  - JOUR" in output and "DO  - 10.1234/study" in output
-    assert "imbalance" not in output and paper.doi not in output
+    assert browser.get(callback.replace("temp", "wrong")).status_code == 400
+    result = browser.get(callback)
+    assert result.status_code == 200 and "privateKey" not in result.text
+    assert browser.get(callback).status_code == 400
+    assert browser.post("/api/zotero/status").json == {"connected": True}
+    assert post.call_count == 2
+    return data["session"]
 
 
-def response(data):
-    obj = Mock(status_code=200)
-    obj.json.return_value = data
-    return obj
+def test_unconfigured(browser, monkeypatch):
+    monkeypatch.delenv("ZOTERO_CLIENT_SECRET")
+    assert browser.post("/api/zotero/start").status_code == 400
 
 
-def test_attachment_hit_and_text_opt_in(monkeypatch):
-    child = {
-        "key": "ATTACH01",
-        "data": {
-            "parentItem": "PARENT01",
-            "itemType": "attachment",
-            "contentType": "application/pdf",
-        },
+def test_authorize_and_disconnect(browser, monkeypatch):
+    connect(browser, monkeypatch)
+    browser.post("/api/zotero/disconnect")
+    assert browser.post("/api/zotero/status").status_code == 401
+    assert browser.post("/api/zotero/add", json={"records": [RIS]}).status_code == 401
+
+
+def test_expired(browser, monkeypatch):
+    sid = connect(browser, monkeypatch)
+    z.sessions[sid]["expires"] = 0
+    assert browser.post("/api/zotero/add", json={"records": [RIS]}).status_code == 401
+
+
+def test_partial_import_and_dedup(browser, monkeypatch):
+    connect(browser, monkeypatch)
+    post = Mock(
+        return_value=reply(
+            body={"successful": {"0": {"key": "one"}}, "failed": {"1": {}}}
+        )
+    )
+    monkeypatch.setattr(requests, "post", post)
+    other = RIS.replace("example", "other")
+    result = browser.post("/api/zotero/add", json={"records": [RIS, other, RIS]})
+    assert result.json == {"added": [0, 2]}
+    assert post.call_args.args[0] == "https://api.zotero.org/users/42/items"
+    opts = post.call_args.kwargs
+    assert opts["headers"]["Zotero-API-Key"] == "privateKey"
+    assert opts["allow_redirects"] is False and len(opts["json"]) == 2
+    assert "private" not in str(opts["json"])
+    assert browser.post("/api/zotero/add", json={"records": [RIS]}).json == {
+        "added": [0]
     }
-    parent = {
-        "key": "PARENT01",
-        "data": {"itemType": "journalArticle", "title": "Image study"},
-    }
-    calls = []
-
-    def get(self, url, **params):
-        assert self.trust_env is False and params["allow_redirects"] is False
-        assert url.startswith(z.BASE)
-        calls.append(url)
-        if url.endswith("/fulltext"):
-            return response(
-                {
-                    "content": "We tested on RCLD using the standard protocol. We observed bias in the samples.\nReferences\nWe trained on RCLD and observed 300 errors."
-                }
-            )
-        if "itemKey" in params["params"]:
-            return response([parent])
-        return response([child])
-
-    monkeypatch.setattr(requests.Session, "get", get)
-    r = e.Review(e.SAMPLE, e.SAMPLE, [])
-    assert not z.enrich(r, "RCLD").papers
-    assert all(url == z.BASE for url in calls)
-    (p,) = z.enrich(r, "RCLD", pdfs=True).papers
-    assert p.zotero_key == "PARENT01" and not p.url
-    assert p.use.startswith("Zotero PDF")
-    findings = str(p.evidence)
-    assert "bias" in findings and "300 errors" not in findings
+    assert post.call_count == 1
 
 
-def test_bibliography_is_not_experimental_use():
-    rows = [
-        {
-            "type": "article-journal",
-            "title": "Survey",
-            "abstract": "Bibliography entry for RCLD. No experiments were carried out.",
-        }
-    ]
-    (p,) = z.enrich(
-        e.Review(e.SAMPLE, e.SAMPLE, []), "RCLD", raw=json.dumps(rows)
-    ).papers
-    assert not p.use
-
-
-@pytest.mark.parametrize("raw", [b"{}", b"invalid", b'[{"itemType":"journalArticle"}]'])
-def test_file_errors(raw):
-    with pytest.raises(z.LibraryError):
-        z.parse_export(raw)
-
-
-@pytest.mark.parametrize("status", [302, 403, 500])
-def test_desktop_errors(monkeypatch, status):
+@pytest.mark.parametrize("status", [403, 429, 500])
+def test_failed_import(browser, monkeypatch, status):
+    connect(browser, monkeypatch)
     monkeypatch.setattr(
-        requests.Session, "get", Mock(return_value=Mock(status_code=status))
+        requests, "post", Mock(return_value=reply("privateKey", status))
     )
-    with pytest.raises(z.LibraryError):
-        z.enrich(e.sample())
+    response = browser.post("/api/zotero/add", json={"records": [RIS]})
+    assert response.status_code >= 400 and "privateKey" not in response.text
+
+
+@pytest.mark.parametrize("records", [[], [RIS] * 51, ["invalid"]])
+def test_invalid_import(browser, monkeypatch, records):
+    connect(browser, monkeypatch)
+    assert browser.post("/api/zotero/add", json={"records": records}).status_code == 400
+
+
+def test_ris():
+    paper = engine.sample().papers[0]
+    record = z.ris([paper])
+    assert z.item(record)["DOI"] == paper.doi
+    assert "false positives" not in record

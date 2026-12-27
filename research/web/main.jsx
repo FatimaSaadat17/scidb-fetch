@@ -1,3 +1,4 @@
+import { useZotero, ZoteroSettings, AddToZotero } from "./Zotero";
 import { datasetPattern } from "./mentions.mjs";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -102,31 +103,28 @@ function SearchOptions({ opt, set, open, busy }) {
               onChange={(e) => set({ ...opt, alias: e.target.value })}
             />
           </label>
-          {!opt.private && (
-            <div role="radiogroup" aria-label="Search depth">
-              Search depth
-              <div className="depth" data-deep={opt.expanded}>
-                {["Quick", "Deep"].map((name, i) => (
-                  <label key={name}>
-                    <input
-                      type="radio"
-                      name="depth"
-                      checked={opt.expanded === Boolean(i)}
-                      onChange={() => set({ ...opt, expanded: Boolean(i) })}
-                    />
-                    {i ? <Layers /> : <Zap />}
-                    {name}
-                  </label>
-                ))}
-              </div>
+
+          <div role="radiogroup" aria-label="Search depth">
+            Search depth
+            <div className="depth" data-deep={opt.expanded}>
+              {["Quick", "Deep"].map((name, i) => (
+                <label key={name}>
+                  <input
+                    type="radio"
+                    name="depth"
+                    checked={opt.expanded === Boolean(i)}
+                    onChange={() => set({ ...opt, expanded: Boolean(i) })}
+                  />
+                  {i ? <Layers /> : <Zap />}
+                  {name}
+                </label>
+              ))}
             </div>
-          )}
+          </div>
           <small aria-live="polite" key={String(opt.expanded)}>
-            {opt.private
-              ? "Only your Zotero library is searched."
-              : opt.expanded
-                ? "Follow extra citations and check up to 12 full texts."
-                : "Check up to 4 full texts for a faster search."}
+            {opt.expanded
+              ? "Follow extra citations and check up to 12 full texts."
+              : "Check up to 4 full texts for a faster search."}
           </small>
           <button
             type="button"
@@ -140,7 +138,7 @@ function SearchOptions({ opt, set, open, busy }) {
   );
 }
 
-function Settings({ opt, set, enabled, ai, busy }) {
+function Settings({ z, opt, set, enabled, ai, busy }) {
   const [invalidEmail, setInvalidEmail] = useState(false);
   function field(key, title, type = "text") {
     return (
@@ -187,38 +185,7 @@ function Settings({ opt, set, enabled, ai, busy }) {
           ? "Enter a valid email or clear this field. Unpaywall is off."
           : "Find free copies of papers. Public searches share this email with Unpaywall. Refresh the page to clear it."}
       </small>
-      <p className="kicker">Zotero</p>
-      <select
-        aria-label="Library"
-        value={opt.library || ""}
-        onChange={(e) =>
-          set({
-            ...opt,
-            library: e.target.value,
-            private: false,
-            csl: null,
-            pdfs: false,
-          })
-        }
-      >
-        <option value="">Off</option>
-        <option value="desktop">Zotero Desktop</option>
-        <option value="file">CSL JSON file</option>
-      </select>
-      {opt.library === "file" && (
-        <>
-          <input
-            aria-label="CSL JSON file"
-            type="file"
-            accept=".json"
-            onChange={(e) => set({ ...opt, csl: e.target.files[0] })}
-          />
-          {opt.csl?.name}
-        </>
-      )}
-      {opt.library && field("private", "Search Zotero only", "checkbox")}
-      {opt.library === "desktop" &&
-        field("pdfs", "Read indexed PDF text", "checkbox")}
+      <ZoteroSettings z={z} />
       <p className="kicker">Ask the evidence</p>
       {field(
         "hybrid",
@@ -380,6 +347,7 @@ function App() {
     [tab, view] = useState("All papers"),
     [question, setQuestion] = useState(""),
     [answers, answer] = useState(null);
+  const z = useZotero();
   const ai = useConnection();
   const panel = useRef();
   const keyInput = useRef();
@@ -410,8 +378,6 @@ function App() {
   function find(q, sample = false, source = upload ? seed : "", options = opt) {
     reset();
     run("Checking papers and citations…", async () => {
-      if (!sample && options.library === "file" && !options.csl)
-        throw Error("Choose a CSL JSON file in Settings.");
       const data = await api(
         "search",
         sample
@@ -420,7 +386,6 @@ function App() {
               ...options,
               query: q,
               seed: source,
-              email: options.private ? "" : options.email,
             },
       );
       display({
@@ -465,7 +430,7 @@ function App() {
     if (
       session &&
       !window.confirm(
-        "Send this question, paper titles and up to six evidence passages to OpenAI? They may include private PDF or Zotero excerpts. " +
+        "Send this question, paper titles and up to six evidence passages to OpenAI? They may include private PDF excerpts. " +
           (ai.phase === "plan"
             ? "This uses your ChatGPT plan or credits."
             : "This uses separately billed API credits."),
@@ -626,7 +591,7 @@ function App() {
                   className="search-options"
                   aria-controls="search-options"
                   aria-expanded={filters}
-                  data-active={!!(opt.alias || (!opt.private && !opt.expanded))}
+                  data-active={!!(opt.alias || !opt.expanded)}
                   onClick={() => toggleFilters(!filters)}
                 >
                   <SlidersHorizontal />
@@ -702,9 +667,9 @@ function App() {
                         />
                       </label>
                       <small>
-                        {opt.private
-                          ? "Searching your library only."
-                          : "Only the confirmed search terms and optional paper DOI go to public indexes. Clear the DOI to skip recommendations."}
+                        Only the confirmed search terms and optional paper DOI
+                        go to public indexes. Clear the DOI to skip
+                        recommendations.
                       </small>
                     </div>
                   )}
@@ -727,7 +692,7 @@ function App() {
               )}
               <SearchOptions opt={opt} set={set} busy={!!busy} open={filters} />
             </form>
-            {opt.private && <small>Zotero only</small>}
+
             {busy && !result && (
               <p role="status">
                 <LoaderCircle className="spin" />
@@ -811,6 +776,9 @@ function App() {
               </p>
             )}
             {error && <p role="alert">{error}</p>}
+            {z.phase === "connected" && z.error && (
+              <p role="alert">{z.error}</p>
+            )}
             {tab === "Ask" ? (
               <>
                 <div className="ask-heading">
@@ -972,20 +940,23 @@ function App() {
                   <article key={p.i}>
                     <div className="row">
                       <span className="tag">{p.status}</span>
-                      <button
-                        aria-label={
-                          (list.has(p) ? "Remove from saved " : "Save ") +
-                          p.title
-                        }
-                        aria-pressed={list.has(p)}
-                        title="Save reference and evidence excerpts in this browser"
-                        onClick={() => list.toggle(p, result)}
-                      >
-                        <Bookmark
-                          fill={list.has(p) ? "currentColor" : "none"}
-                        />
-                        {list.has(p) ? "Saved" : "Save"}
-                      </button>
+                      <div className="paper-actions">
+                        <AddToZotero z={z} papers={[p]} />
+                        <button
+                          aria-label={
+                            (list.has(p) ? "Remove from saved " : "Save ") +
+                            p.title
+                          }
+                          aria-pressed={list.has(p)}
+                          title="Save reference and evidence excerpts in this browser"
+                          onClick={() => list.toggle(p, result)}
+                        >
+                          <Bookmark
+                            fill={list.has(p) ? "currentColor" : "none"}
+                          />
+                          {list.has(p) ? "Saved" : "Save"}
+                        </button>
+                      </div>
                     </div>
                     <h3>
                       <a
@@ -1062,11 +1033,6 @@ function App() {
                           <a href={p.open}>Open access via Unpaywall ↗</a>
                         </p>
                       )}
-                      {p.library && (
-                        <p>
-                          <a href={p.library}>View in Zotero ↗</a>
-                        </p>
-                      )}
                       <label>
                         Check this paper’s PDF locally
                         <input
@@ -1106,8 +1072,7 @@ function App() {
                 {isClaude
                   ? "Anthropic using Claude Sonnet 4.6"
                   : "OpenAI using GPT-4.1 mini"}
-                ? These may include private PDF or Zotero excerpts. API charges
-                apply.
+                ? These may include private PDF excerpts. API charges apply.
               </p>
               <label>
                 {isClaude ? "Anthropic" : "OpenAI"} API key for this request
@@ -1142,9 +1107,10 @@ function App() {
               </button>
             </>
           ) : modal === "Saved" ? (
-            <ReadingList list={list} />
+            <ReadingList list={list} z={z} />
           ) : modal === "Settings" ? (
             <Settings
+              z={z}
               busy={!!busy}
               ai={ai}
               opt={opt}

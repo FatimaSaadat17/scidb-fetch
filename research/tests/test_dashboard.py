@@ -5,7 +5,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from research import engine, ragflow, zotero
+from research import engine, ragflow
 from .test_engine import work
 
 
@@ -62,22 +62,12 @@ def test_local(client):
     assert client.post("/api/ask", data={"id": "expired"}).status_code == 400
 
 
-def test_library_only(client, monkeypatch):
+def test_old_library_search_never_falls_back_to_public(client, monkeypatch):
     monkeypatch.setattr(engine, "search", lambda *a, **kw: pytest.fail("Public lookup"))
-    monkeypatch.setattr(
-        zotero,
-        "desktop_rows",
-        lambda *a: [
-            (
-                "PARENT01",
-                {"itemType": "journalArticle", "title": "Study of RCLD images"},
-            )
-        ],
-    )
     result = client.post(
         "/api/search", data={"query": "RCLD", "library": "desktop", "private": 1}
-    ).json
-    assert result["papers"][0]["title"] == "Study of RCLD images"
+    )
+    assert result.status_code == 400
 
 
 def test_identify(client, monkeypatch):

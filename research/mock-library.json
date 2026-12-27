@@ -1,0 +1,32 @@
+[
+  {
+    "id": "demo-001",
+    "type": "article-journal",
+    "title": "[TEST] Snow classification with AlpineRoad-12",
+    "author": [{"given": "Mira", "family": "Example"}],
+    "issued": {"date-parts": [[2025]]},
+    "container-title": "Fictional Methods Journal",
+    "volume": "3",
+    "issue": "1",
+    "page": "10–18",
+    "abstract": "Synthetic citation for import testing. We trained on AlpineRoad-12. Low-light images were underrepresented."
+  },
+  {
+    "id": "demo-002",
+    "type": "paper-conference",
+    "title": "[TEST] Night driving benchmarks",
+    "author": [{"given": "Noor", "family": "Example"}, {"given": "Lee", "family": "Sample"}],
+    "issued": {"date-parts": [[2026, 2, 12]]},
+    "container-title": "Proceedings of the Fictional Imaging Workshop",
+    "abstract": "Synthetic citation for import testing. We evaluated our model on AlpineRoad-12 and observed false positives in fog."
+  },
+  {
+    "id": "demo-003",
+    "type": "report",
+    "title": "[TEST] A survey of alpine road datasets",
+    "author": [{"literal": "Fictional Research Lab"}],
+    "issued": {"date-parts": [[2026]]},
+    "publisher": "Fictional Research Lab",
+    "abstract": "Synthetic citation for import testing. This review mentions AlpineRoad-12 without reporting experiments."
+  }
+]

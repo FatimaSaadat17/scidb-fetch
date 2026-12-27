@@ -87,8 +87,6 @@ class Paper:
     fusion: float = 0.0
     oa_url: str = ""
     passages: list[str] = field(default_factory=list)
-    library_url: str = ""
-    zotero_key: str = ""
     ris_type: str = "GEN"
     citation_fields: dict[str, str] = field(default_factory=dict)
 
@@ -99,8 +97,6 @@ class Paper:
         return (
             "https://doi.org/" + quote(self.doi, safe="/")
             if self.doi
-            else self.library_url
-            if self.wid.startswith("local-")
             else "https://openalex.org/" + self.wid
         )
 

@@ -29,7 +29,7 @@ Open [the dashboard](http://127.0.0.1:8511). Keep Terminal open while you use it
 
 Select **Upload paper** and choose a trusted, text-based PDF under 20 MB. The local parser checks up to 40 pages, stops at recognized reference headings and suggests dataset names, accessions and DOIs. Scans need OCR first. Suggestions can include models and paper titles. Read the page excerpt and correct the dataset in the search field, or enter one manually.
 
-Check the optional **Paper DOI** separately. With this field filled, the dashboard excludes records with that DOI and can request Semantic Scholar recommendations even when expanded search is off. Clear the field to skip this seed. Choose **Find papers** to send the confirmed search terms and optional paper DOI to public services. The PDF stays local. Use **Settings → Zotero → Search Zotero only** for private discovery.
+Check the optional **Paper DOI** separately. With this field filled, the dashboard excludes records with that DOI and can request Semantic Scholar recommendations even when expanded search is off. Clear the field to skip this seed. Choose **Find papers** to send the confirmed search terms and optional paper DOI to public services. The PDF stays local.
 
 ## Choose how Ask answers
 
@@ -63,7 +63,7 @@ With this local preview, the backend is your computer. Keep the server on
 loopback. A future hosted deployment would process Qwen questions and evidence
 on the host machine and require separate access controls and capacity planning.
 Leave RAGFlow off for local-only questions. Public literature searches still use
-external indexes unless you choose **Search Zotero only**.
+external indexes.
 
 ### Try Ask with Claude
 
@@ -113,7 +113,7 @@ key in chat, a support ticket, the repository or a screenshot.
   prompted to authorize again. OpenAI controls its own cookies and app records.
 - Each confirmed cloud question sends the question and up to six passages,
   including their paper titles and evidence labels. This can include excerpts
-  from local PDFs or Zotero, even for a library-only search. OpenAI requests use
+  from local PDFs. OpenAI requests use
   `store: false`. [Provider data policies](https://developers.openai.com/api/docs/guides/your-data)
   may still apply. Do not share material you lack permission to send.
 - To keep questions local, use Qwen or source excerpts and leave RAGFlow off. Ollama
@@ -137,7 +137,7 @@ Attach the article under **Evidence and sources** to include its text.
 
 ## Optional services
 
-- **Settings → Integrations → Unpaywall email** sends the address only to [Unpaywall](https://data.unpaywall.org/products/api) with up to five public paper DOIs. Leave blank to skip. Refreshing clears the address. Zotero-only searches and exports omit it.
+- **Settings → Integrations → Unpaywall email** sends the address only to [Unpaywall](https://data.unpaywall.org/products/api) with up to five public paper DOIs. Leave blank to skip. Refreshing clears the address. Exports omit it.
 - Expanded discovery checks OpenAIRE links for DOIs and screens Semantic Scholar recommendations when a paper DOI is available. Optional `OPENALEX_API_KEY` and `S2_API_KEY` environment variables supply the respective API keys.
 - **Ask** ranks passages from original paper candidates and possible reuse studies, plus related studies for questions about limitations. Local semantic search combines BM25 with Model2Vec and falls back to keywords on failure. First use downloads `minishlab/potion-base-8M`. Choose an answer mode as described above. Check citations yourself. A valid citation number does not guarantee a supported claim.
 
@@ -153,7 +153,7 @@ export RAGFLOW_API_KEY
 scidb-research
 ```
 
-Enable RAGFlow in **Settings** and use **Ask**. Only Qwen, Ollama and excerpts-only mode use RAGFlow. In those modes each question sends the dataset label, DOI, alternate name and question to the configured retrieval endpoint, even after a Zotero-only search. Use a trusted server. Matching excerpts appear separately as unverified sources. The connector reads an existing index and never uploads PDFs, modifies collections or counts a retrieved chunk as a published study.
+Enable RAGFlow in **Settings** and use **Ask**. Only Qwen, Ollama and excerpts-only mode use RAGFlow. In those modes each question sends the dataset label, DOI, alternate name and question to the configured retrieval endpoint. Use a trusted server. Matching excerpts appear separately as unverified sources. The connector reads an existing index and never uploads PDFs, modifies collections or counts a retrieved chunk as a published study.
 
 ## Coverage
 
@@ -206,28 +206,26 @@ The evaluation labels are separate from the search code.
 
 ## Zotero
 
-In **Settings**, select Zotero Desktop or a CSL JSON file. To test privately, select **CSL JSON file**, attach [example-library.json](example-library.json), enable **Search Zotero only** and search for `T-Net`. This example uses a title keyword. Bookmark the article and choose **Saved → Export RIS for Zotero**, then **File → Import** in Zotero. The dashboard only reads the library.
+**Without signing in**, save a paper and choose **Saved → Export RIS for Zotero**. In Zotero choose **File → Import** and select `reading-list.ris`. To test with fictional references, import [mock-library.json](mock-library.json) directly into Zotero as CSL JSON. Expect three entries with titles starting with `[TEST]`.
 
-### Search your own library
+### Optional direct import
 
-- **Desktop** — Open [Zotero](https://www.zotero.org/download/). Under
-  **Settings → Advanced**, enable **Allow other applications on this computer
-  to communicate with Zotero**. This lets other local apps read your library
-  too. In the dashboard select **Zotero Desktop**. No API key is needed.
-- **File** — In Zotero select the items you want, right-click **Export Items**,
-  choose **CSL JSON**, then upload the exported file in **CSL JSON file** mode.
-  The preview accepts up to 10 MB of citation metadata and abstracts.
-- **Search Zotero only** skips public searches. Use the dataset DOI and
-  a distinctive alternate name. Without a registry lookup the dataset title
-  is unknown. Leave this switch off to merge library matches with public
-  candidates by DOI or normalized publication title.
-- **Read indexed PDF text** checks the first PDF on up to six Desktop items.
-  The preview requests up to 300,000 characters per indexed attachment,
-  removes trailing references where recognized, and extracts matching passages.
-  Unindexed or scanned PDFs may have no accessible text. This does not fetch
-  files from publishers. Desktop search covers the personal library, up to
-  40 hits per search term and up to 30 additional attachment parents.
+1. Register a [Zotero OAuth application](https://www.zotero.org/oauth/apps) for your local installation. Use the exact callback `http://127.0.0.1:8511/zotero/callback`. Keep the client credentials private. Never put them in the React app, a distributed installer or version control.
+2. Stop the existing preview. From the checkout in your activated Python environment, use these commands in macOS **zsh**. Enter the app credentials at the hidden prompts. These are developer credentials, separate from your personal Zotero password.
 
+   ```zsh
+   python -m pip install -e '.[research]'
+   (
+     read -rs 'ZOTERO_CLIENT_KEY?Zotero client key: ' && echo
+     read -rs 'ZOTERO_CLIENT_SECRET?Zotero client secret: ' && echo
+     export ZOTERO_CLIENT_KEY ZOTERO_CLIENT_SECRET
+     scidb-research
+   )
+   ```
+
+3. Open [the local dashboard](http://127.0.0.1:8511) and choose **Settings → Integrations → Sign in with Zotero**. Review the permissions on Zotero’s site. The app requests personal library access and write permission, with notes and groups excluded.
+4. Choose **Add to Zotero** on a paper or **Saved → Add all saved to Zotero**. Confirm to send citation metadata. The dashboard does not upload PDFs, evidence or notes. Imports go to your personal library. It skips citations already added in this connection without reading existing library items. Earlier imports may be duplicated. If a response is interrupted, check Zotero before retrying.
+5. **Disconnect Zotero** clears local access. The server keeps the user key in memory for up to 30 minutes. The authorization on Zotero can remain valid after disconnect. Revoke it under [Zotero API keys](https://www.zotero.org/settings/keys). See [Zotero OAuth](https://www.zotero.org/support/dev/web_api/v3/oauth) and [write requests](https://www.zotero.org/support/dev/web_api/v3/write_requests).
 
 ## Edit the interface
 

@@ -14,6 +14,7 @@ from . import chatgpt, claude, documents, engine, hybrid, ragflow, zotero
 
 app = Flask(__name__)
 app.register_blueprint(chatgpt.routes)
+app.register_blueprint(zotero.routes)
 app.config.update(
     MAX_CONTENT_LENGTH=21_000_000, TRUSTED_HOSTS=["localhost", "127.0.0.1"]
 )
@@ -101,7 +102,7 @@ def current(fields=None):
 
 
 def safe(url):
-    return url if url and urlsplit(url).scheme in ("http", "https", "zotero") else ""
+    return url if url and urlsplit(url).scheme in ("http", "https") else ""
 
 
 def display(key, r):
@@ -121,7 +122,6 @@ def display(key, r):
                 status=p.status,
                 url=safe(p.url),
                 open=safe(p.oa_url),
-                library=safe(p.library_url),
                 doi=p.doi,
                 source=p.source,
                 reasons=sorted(p.reasons),
@@ -144,15 +144,13 @@ def search():
     f = request.form
     query = f.get("query", "")
     alias = f.get("alias", "").strip()
-    library = f.get("library", "")
+    if f.get("private") or f.get("library") or "csl" in request.files:
+        raise ValueError(
+            "Library search was removed. Refresh before searching public indexes."
+        )
     seed = f.get("seed", "").strip()
     if f.get("sample"):
         review = engine.sample()
-    elif f.get("private"):
-        if not library:
-            raise ValueError("Select a Zotero source first.")
-        doi, title = engine.dataset(query)
-        review = engine.Review(doi, title, [])
     else:
         review = engine.search(
             query,
@@ -161,19 +159,6 @@ def search():
             email=f.get("email", ""),
             seed_doi=seed,
         )
-    if library and not f.get("sample"):
-        raw = request.files["csl"].read() if library == "file" else None
-        try:
-            review = zotero.enrich(
-                review,
-                alias,
-                raw=raw,
-                pdfs=library == "desktop" and bool(f.get("pdfs")),
-            )
-        except zotero.LibraryError as exc:
-            if f.get("private"):
-                raise
-            review.warnings.append(str(exc))
     if seed:
         review.papers = [p for p in review.papers if p.doi != seed.lower()]
     key = token_urlsafe()

@@ -1229,3 +1229,28 @@ details[open] > summary {
     animation: none;
   }
 }
+.zotero {
+  margin-top: 20px;
+}
+.zotero small {
+  margin: 6px 0 10px;
+}
+.zotero a {
+  text-decoration: underline;
+}
+.paper-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+article .row:has(.paper-actions) {
+  flex-wrap: wrap;
+}
+.z-add {
+  font-size: 14px;
+  color: var(--green);
+}
+.z-add:disabled {
+  cursor: default;
+}
