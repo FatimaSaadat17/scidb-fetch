@@ -33,16 +33,16 @@ Check the optional **Paper DOI** separately. With this field filled, the dashboa
 
 ## Choose how Ask answers
 
-In **Ask** or **Settings**, choose one option under **Answer with**. Your choice applies in both places. If you are signed in with ChatGPT, choose **Disconnect** before switching.
+Dataset search checks scholarly indexes and available text without sending your query to GPT or Qwen. In **Ask** or **Settings**, click the current model name to choose how to answer questions about retrieved evidence. Your choice applies in both places. If you are signed in with ChatGPT, choose **Disconnect** before switching.
 
 | Mode | When to use it |
 | --- | --- |
 | Qwen · no sign-in | The default when a supported Qwen model is installed on the backend. No API credits needed. |
 | ChatGPT · sign in | Use your eligible ChatGPT plan. Only ChatGPT generates answers while connected. |
 | Claude Sonnet 4.6 · API key | Use an Anthropic API key for one question. Separate API charges apply. |
-| OpenAI API · pay per use | Use an OpenAI API key for one question. Separate API charges apply. |
-| Choose an Ollama model | Pick a different installed model for local analysis. |
-| Source excerpts only | Read the passages directly. This is the default when Qwen is unavailable. |
+| GPT-4.1 mini · OpenAI API | Use an OpenAI API key for one question. Separate API charges apply. |
+| Ollama | Pick a different installed model for local analysis. |
+| Source excerpts | Read the passages directly. This is the default when Qwen is unavailable. |
 
 Select a citation number in an answer to jump to the source passage. Check the
 paper and dataset version before relying on the draft. If a provider fails,
@@ -82,18 +82,18 @@ access logs. Do not proxy the dashboard or run it in debug mode.
 
 1. Choose **View offline example** and open **Ask**. The example uses public
    notes, so you can test the connection without uploading a paper.
-2. In **Answer with**, select **ChatGPT · sign in**, then **Continue with ChatGPT**. Sign in only
+2. Open the model picker, select **ChatGPT**, then **Continue with ChatGPT**. Sign in only
    on OpenAI's site, check the app name and grant plan access if you agree.
    Return to the dashboard tab. Allow pop-ups for the local dashboard if needed.
-3. When **Using ChatGPT plan** appears, select a model and ask “What limitations
+3. When **ChatGPT plan** appears, select a model and ask “What limitations
    or errors were reported?” Confirm the sharing prompt. Check the draft's
    citation numbers against the displayed excerpts. If no supporting passages
    are found, no question goes to OpenAI.
-4. Choose **Disconnect** when finished. Check [ChatGPT usage and app access](https://chatgpt.com/settings/usage)
+4. Open the model picker and choose **Disconnect** when finished. Check [ChatGPT usage and app access](https://chatgpt.com/settings/usage)
    if you close the server abruptly or remote revocation cannot be confirmed.
 
 [Sign in with ChatGPT](https://developers.openai.com/siwc/quickstart) requires
-an eligible plan and available usage. Alternatively, choose **OpenAI API · pay per use**. Ask a question, enter your
+an eligible plan and available usage. Alternatively, choose **GPT-4.1 mini · OpenAI API**. Ask a question, enter your
 own key and choose **Send once**. This uses GPT-4.1 mini and separate API billing.
 The dashboard requires a fresh entry for each question. Decline browser offers to remember the key. Never put a
 key in chat, a support ticket, the repository or a screenshot.
@@ -122,8 +122,7 @@ key in chat, a support ticket, the repository or a screenshot.
 
 ## Search options
 
-Open **Search options** beside **Settings** or below the search box on smaller screens. If a dataset is entered, **Apply and find papers** runs a new search. Otherwise, **Apply to next search** keeps your choices for the next query. They affect which papers
-and open copies are found. The model in **Ask** only analyzes retrieved excerpts.
+Use the sliders in the search box beside **Upload paper**. Adjust the fields and select **Find papers**. The dot on the sliders indicates custom options. **Reset** restores deep search and clears the alternate name and email.
 
 | Setting | When to use it |
 | --- | --- |
