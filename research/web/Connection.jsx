@@ -1,3 +1,13 @@
+import {
+  Check,
+  ChevronDown,
+  Sparkles,
+  BookOpen,
+  Cpu,
+  Cloud,
+  RefreshCw,
+  LogOut,
+} from "lucide-react";
 import React, { useState, useRef, useEffect } from "react";
 
 async function request(action, session = "") {
@@ -188,72 +198,126 @@ export function useConnection() {
 }
 
 export function Connection({ ai, ragflow, busy = false }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef(null);
+  const trigger = useRef(null);
+  const locked = busy || ai.pending || ai.loading || !ai.provider;
+  useEffect(() => {
+    if (!open) return;
+    function outside(e) {
+      if (!box.current?.contains(e.target)) setOpen(false);
+    }
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+    };
+  }, [open]);
+  function close() {
+    setOpen(false);
+    trigger.current?.focus();
+  }
+  const modes = [
+    ...(ai.qwen ? [["qwen", "Qwen", ai.qwen + " · Local", Cpu]] : []),
+    ["plan", "ChatGPT", "Sign in with your plan", Sparkles],
+    ["claude", "Claude Sonnet 4.6", "Anthropic API key · Paid", Cloud],
+    ["key", "GPT-4.1 mini", "OpenAI API key · Paid", Cloud],
+    ["ollama", "Ollama", "Choose an installed model", Cpu],
+    ["excerpts", "Source excerpts", "Read passages without AI", BookOpen],
+  ];
+  const [, name, , Icon = Sparkles] =
+    modes.find(([id]) => id === ai.provider) || [];
+  const label = ai.connected
+    ? ai.models.find((m) => m.id === ai.model)?.label
+    : ai.provider === "ollama" && ai.local
+      ? ai.local
+      : name;
+  function option(id, title, hint, Glyph, active, choose) {
+    return (
+      <button
+        key={id}
+        type="button"
+        aria-pressed={active}
+        onClick={() => {
+          close();
+          choose();
+        }}
+      >
+        <Glyph />
+        <span>
+          {title}
+          {hint && <small>{hint}</small>}
+        </span>
+        {active && <Check />}
+      </button>
+    );
+  }
   return (
-    <section className="connect">
-      <div className="answer-mode">
-        <strong>{ai.connected ? "ChatGPT" : "Answer with"}</strong>
-        {ai.connected ? (
-          <>
-            <select
-              aria-label="OpenAI model"
-              value={ai.model}
-              disabled={busy}
-              onChange={(e) => ai.select(e.target.value)}
-            >
-              {ai.models.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
-            <button type="button" onClick={ai.disconnect}>
-              Disconnect
-            </button>
-          </>
-        ) : (
-          <select
-            aria-label="Answer with"
-            value={ai.provider}
-            disabled={!ai.provider || ai.pending || ai.loading || busy}
-            onChange={(e) => ai.choose(e.target.value)}
+    <div className="connect">
+      <div
+        ref={box}
+        className="model-picker"
+        onKeyDown={(e) => {
+          if (open && e.key === "Escape") {
+            e.preventDefault();
+            close();
+          }
+        }}
+      >
+        <button
+          type="button"
+          className="model-trigger"
+          ref={trigger}
+          disabled={locked}
+          aria-expanded={open && !locked}
+          aria-label={"Ask model: " + (label || "Checking models")}
+          onClick={() => setOpen(!open)}
+        >
+          <Icon />
+          <span>{label || "Checking models…"}</span>
+          <ChevronDown />
+        </button>
+        {open && !locked && (
+          <div
+            className="model-menu"
+            role="group"
+            aria-label="Choose an Ask model"
           >
-            {!ai.provider && <option value="">Checking models…</option>}
-            {ai.qwen && <option value="qwen">Qwen · no sign-in</option>}
-            <option value="plan">ChatGPT · sign in</option>
-            <option value="claude">Claude Sonnet 4.6 · API key</option>
-            <option value="key">OpenAI API · pay per use</option>
-            <option value="ollama">Choose an Ollama model</option>
-            <option value="excerpts">Source excerpts only</option>
-          </select>
-        )}
-        {ai.phase === "pending" && (
-          <button type="button" onClick={ai.disconnect}>
-            Cancel
-          </button>
+            <strong>{ai.connected ? "ChatGPT plan" : "Answer with"}</strong>
+            {ai.connected ? (
+              <>
+                {ai.models.map((m) =>
+                  option(m.id, m.label, "", Sparkles, m.id === ai.model, () =>
+                    ai.select(m.id),
+                  ),
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    close();
+                    ai.disconnect();
+                  }}
+                >
+                  <LogOut />
+                  Disconnect
+                </button>
+              </>
+            ) : (
+              modes.map(([id, title, hint, Glyph]) =>
+                option(id, title, hint, Glyph, ai.provider === id, () =>
+                  ai.choose(id),
+                ),
+              )
+            )}
+          </div>
         )}
       </div>
-      {ai.provider === "qwen" && (
-        <small>
-          {ai.qwen} runs on this server through Ollama. No API key or credits
-          needed.
-        </small>
-      )}
-      {ai.provider === "claude" && (
-        <small>
-          Enter an Anthropic API key for each question. You’ll confirm before
-          sharing excerpts. API charges apply.
-        </small>
-      )}
-      {ai.error && <p role="alert">{ai.error}</p>}
-      {ai.provider === "excerpts" && (
-        <small>
-          Read passages from the papers. No AI account or model required.
-        </small>
-      )}
+      {ai.error && <small role="alert">{ai.error}</small>}
       {ai.provider === "plan" &&
         (ai.connected ? (
           <small>
-            Using ChatGPT plan only ·{" "}
+            ChatGPT plan ·{" "}
             <a
               href="https://chatgpt.com/settings/usage"
               target="_blank"
@@ -261,68 +325,60 @@ export function Connection({ ai, ragflow, busy = false }) {
             >
               Manage usage ↗
             </a>
-            . Disconnect to switch providers.
           </small>
         ) : ai.pending ? (
-          <p role="status">
-            Finish sign-in on OpenAI’s website and return here.
-          </p>
+          <div role="status">
+            Finish sign-in on OpenAI’s website.
+            {ai.phase === "pending" && (
+              <button type="button" onClick={ai.disconnect}>
+                Cancel
+              </button>
+            )}
+          </div>
         ) : (
-          <>
-            <small>
-              Draft a cited answer using your eligible ChatGPT plan. You’ll
-              confirm before sending excerpts to OpenAI.
-            </small>
-            <button
-              type="button"
-              className="primary chatgpt"
-              onClick={ai.connect}
-            >
-              Continue with ChatGPT
-            </button>
-          </>
+          <button
+            type="button"
+            className="primary chatgpt"
+            disabled={busy}
+            onClick={ai.connect}
+          >
+            Continue with ChatGPT
+          </button>
         ))}
-      {ai.provider === "key" && (
-        <small>
-          Use GPT-4.1 mini with separate API billing. You’ll enter your key and
-          confirm sharing excerpts for each question.
-        </small>
+      {["key", "claude"].includes(ai.provider) && (
+        <small>Paid API · Enter a key for each question.</small>
       )}
       {ai.provider === "ollama" && (
-        <>
-          <small>
-            Draft a cited answer using a model installed on your computer. No
-            GPT account or API charges. Speed depends on your hardware.
-          </small>
+        <div className="installed">
           {ai.loading ? (
             <small role="status">Checking Ollama…</small>
           ) : ai.installed.length ? (
-            <label>
-              Installed model
-              <select
-                value={ai.local}
-                onChange={(e) => ai.setLocal(e.target.value)}
-              >
-                {ai.installed.map((name) => (
-                  <option key={name}>{name}</option>
-                ))}
-              </select>
-            </label>
+            <select
+              aria-label="Installed model"
+              disabled={busy}
+              value={ai.local}
+              onChange={(e) => ai.setLocal(e.target.value)}
+            >
+              {ai.installed.map((m) => (
+                <option key={m}>{m}</option>
+              ))}
+            </select>
           ) : (
-            !ai.error && (
-              <small>Install a local chat model in Ollama, then refresh.</small>
-            )
+            !ai.error && <small>Install a chat model in Ollama.</small>
           )}
-          <button type="button" disabled={ai.loading} onClick={ai.refresh}>
-            Refresh model list
+          <button
+            type="button"
+            aria-label="Refresh model list"
+            disabled={busy || ai.loading}
+            onClick={ai.refresh}
+          >
+            <RefreshCw />
           </button>
-        </>
+        </div>
       )}
       {ragflow && !["plan", "key", "claude"].includes(ai.provider) && (
-        <small>
-          RAGFlow also receives the dataset and question in this mode.
-        </small>
+        <small>RAGFlow also receives the dataset and question.</small>
       )}
-    </section>
+    </div>
   );
 }

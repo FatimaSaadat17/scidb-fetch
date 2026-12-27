@@ -79,27 +79,64 @@ function Dialog({ title, close, children }) {
     </dialog>
   );
 }
-function SearchOptions({opt,set,open,busy}) {
-  return <fieldset className="discovery" id="search-options" hidden={!open} disabled={busy}>
-    <label>Alternate dataset name
-      <input type="text" value={opt.alias || ""} placeholder="e.g. RCLD" maxLength={80}
-        onChange={e=>set({...opt,alias:e.target.value})}/>
-    </label>
-    {!opt.private && <>
-      <label>Search depth
-        <select value={opt.expanded ? "deep" : "quick"} onChange={e=>set({...opt,expanded:e.target.value==="deep"})}>
-          <option value="deep">Deep · up to 12 full texts</option>
-          <option value="quick">Quick · up to 4 full texts</option>
-        </select>
+function SearchOptions({ opt, set, open, busy }) {
+  return (
+    <fieldset
+      className="discovery"
+      id="search-options"
+      hidden={!open}
+      disabled={busy}
+    >
+      <label>
+        Alternate dataset name
+        <input
+          type="text"
+          value={opt.alias || ""}
+          placeholder="e.g. RCLD"
+          maxLength={80}
+          onChange={(e) => set({ ...opt, alias: e.target.value })}
+        />
       </label>
-      <label>Unpaywall email
-        <input type="email" autoComplete="off" placeholder="Optional" value={opt.email || ""}
-          onChange={e=>set({...opt,email:e.target.value})}/>
-      </label>
-    </>}
-    <small>{opt.private ? "Only your Zotero library is searched." : "Search checks research indexes. Adding an email shares it with Unpaywall to find free copies."} Model selection only affects Ask.</small>
-    <button type="button" onClick={()=>set({...opt,alias:"",email:"",expanded:true})}>Reset</button>
-  </fieldset>
+      {!opt.private && (
+        <>
+          <label>
+            Search depth
+            <select
+              value={opt.expanded ? "deep" : "quick"}
+              onChange={(e) =>
+                set({ ...opt, expanded: e.target.value === "deep" })
+              }
+            >
+              <option value="deep">Deep · up to 12 full texts</option>
+              <option value="quick">Quick · up to 4 full texts</option>
+            </select>
+          </label>
+          <label>
+            Unpaywall email
+            <input
+              type="email"
+              autoComplete="off"
+              placeholder="Optional"
+              value={opt.email || ""}
+              onChange={(e) => set({ ...opt, email: e.target.value })}
+            />
+          </label>
+        </>
+      )}
+      <small>
+        {opt.private
+          ? "Only your Zotero library is searched."
+          : "Search checks research indexes. Adding an email shares it with Unpaywall to find free copies."}{" "}
+        Model selection only affects Ask.
+      </small>
+      <button
+        type="button"
+        onClick={() => set({ ...opt, alias: "", email: "", expanded: true })}
+      >
+        Reset
+      </button>
+    </fieldset>
+  );
 }
 
 function Settings({ opt, set, enabled, ai, busy }) {
@@ -124,7 +161,8 @@ function Settings({ opt, set, enabled, ai, busy }) {
   }
   return (
     <div className="settings">
-      <p className="kicker">Ask model</p><Connection ai={ai} ragflow={opt.ragflow} busy={busy} />
+      <p className="kicker">Ask model</p>
+      <Connection ai={ai} ragflow={opt.ragflow} busy={busy} />
       <p className="kicker">Zotero</p>
       <select
         aria-label="Library"
@@ -530,7 +568,10 @@ function App() {
               </>
             )}
             <form
-              className="search" onInvalid={e=>{if (e.target.type==="email") toggleFilters(true)}}
+              className="search"
+              onInvalid={(e) => {
+                if (e.target.type === "email") toggleFilters(true);
+              }}
               onSubmit={(e) => {
                 e.preventDefault();
                 find(query);
@@ -557,11 +598,23 @@ function App() {
                     {name}
                   </button>
                 ))}
-                <button type="button" aria-label="Search options" title="Search options"
-                  className="search-options" aria-controls="search-options" aria-expanded={filters}
-                  data-active={!!(opt.alias || (!opt.private && (opt.email || !opt.expanded)))}
-                  onClick={()=>toggleFilters(!filters)}>
-                  <SlidersHorizontal/><span>Search options</span>
+                <button
+                  type="button"
+                  aria-label="Search options"
+                  title="Search options"
+                  className="search-options"
+                  aria-controls="search-options"
+                  aria-expanded={filters}
+                  data-active={
+                    !!(
+                      opt.alias ||
+                      (!opt.private && (opt.email || !opt.expanded))
+                    )
+                  }
+                  onClick={() => toggleFilters(!filters)}
+                >
+                  <SlidersHorizontal />
+                  <span>Search options</span>
                 </button>
               </div>
               {upload && !paper ? (
@@ -655,7 +708,7 @@ function App() {
                   </div>
                 </>
               )}
-              <SearchOptions opt={opt} set={set} busy={!!busy} open={filters}/>
+              <SearchOptions opt={opt} set={set} busy={!!busy} open={filters} />
             </form>
             {opt.private && <small>Zotero only</small>}
             {busy && !result && (
@@ -743,14 +796,16 @@ function App() {
             {error && <p role="alert">{error}</p>}
             {tab === "Ask" ? (
               <>
-                <div className="ask-heading"><div>
-                  <h3>Ask about the papers</h3>
-                  <small>
-                    {searchable.length} with description or reuse evidence ·{" "}
-                    {otherStudies.length} related with unverified use
-                  </small>
+                <div className="ask-heading">
+                  <div>
+                    <h3>Ask about the papers</h3>
+                    <small>
+                      {searchable.length} with description or reuse evidence ·{" "}
+                      {otherStudies.length} related with unverified use
+                    </small>
+                  </div>
+                  <Connection ai={ai} ragflow={opt.ragflow} busy={!!busy} />
                 </div>
-                <Connection ai={ai} ragflow={opt.ragflow} busy={!!busy} /></div>
                 {noText ? (
                   <>
                     <p>{addText}</p>
@@ -1072,13 +1127,21 @@ function App() {
           ) : modal === "Saved" ? (
             <ReadingList list={list} />
           ) : modal === "Settings" ? (
-            <Settings busy={!!busy} ai={ai} opt={opt} set={set} enabled={ai.ragflow} />
+            <Settings
+              busy={!!busy}
+              ai={ai}
+              opt={opt}
+              set={set}
+              enabled={ai.ragflow}
+            />
           ) : (
             <>
               <h3>Start with a dataset</h3>
               <p>
                 Search a name, accession, DOI or Zenodo record link. Add an
-                alternate name in Search options if researchers use a nickname. Search checks paper indexes and available text. Your Ask model only reads retrieved evidence when you ask a question.
+                alternate name in Search options if researchers use a nickname.
+                Search checks paper indexes and available text. Your Ask model
+                only reads retrieved evidence when you ask a question.
               </p>
               <h3>Or start with a paper</h3>
               <p>
@@ -1102,10 +1165,10 @@ function App() {
               </p>
             </>
           )}
-          
-            <button className="primary" onClick={() => show("")}>
-              {modal === "Ask with API key" ? "Cancel" : "Done"}
-            </button>
+
+          <button className="primary" onClick={() => show("")}>
+            {modal === "Ask with API key" ? "Cancel" : "Done"}
+          </button>
         </Dialog>
       )}
     </>
