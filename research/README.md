@@ -82,10 +82,10 @@ access logs. Do not proxy the dashboard or run it in debug mode.
 
 1. Choose **View offline example** and open **Ask**. The example uses public
    notes, so you can test the connection without uploading a paper.
-2. Open the model picker, select **ChatGPT**, then **Continue with ChatGPT**. Sign in only
+2. Open the model picker, select **ChatGPT**, then **Sign in with ChatGPT**. Sign in only
    on OpenAI's site, check the app name and grant plan access if you agree.
    Return to the dashboard tab. Allow pop-ups for the local dashboard if needed.
-3. When **ChatGPT plan** appears, select a model and ask “What limitations
+3. When **Connected** appears, select a model and ask “What limitations
    or errors were reported?” Confirm the sharing prompt. Check the draft's
    citation numbers against the displayed excerpts. If no supporting passages
    are found, no question goes to OpenAI.
@@ -122,13 +122,12 @@ key in chat, a support ticket, the repository or a screenshot.
 
 ## Search options
 
-Use the sliders in the search box beside **Upload paper**. Adjust the fields and select **Find papers**. The dot on the sliders indicates custom options. **Reset** restores deep search and clears the alternate name and email.
+Use the sliders in the search box beside **Upload paper**. Adjust the fields and select **Find papers**. The dot on the sliders indicates custom options. **Reset** restores deep search and clears the alternate name.
 
 | Setting | When to use it |
 | --- | --- |
 | Alternate dataset name | Enter a nickname such as RCLD if authors use it instead of the DOI. |
-| Unpaywall contact email | Optionally request open-access links for the top five papers with DOIs. This does not automatically read the PDFs. |
-| Deep search | Look for additional links, recommendations and up to 12 accessible full texts. Turn it off for a quicker search with up to four full texts. |
+| Deep search | Look for additional links, recommendations and up to 12 accessible full texts. Choose **Quick** to check up to four full texts. |
 
 Try “What limitations did the cited papers report?” in **Ask**. This checks
 available text from cited and citing papers as well as possible reuse studies.
@@ -138,7 +137,7 @@ Attach the article under **Evidence and sources** to include its text.
 
 ## Optional services
 
-- **Search options → Contact email** sends the address only to [Unpaywall](https://data.unpaywall.org/products/api) with up to five public paper DOIs. Leave blank to skip. The address is omitted from exports.
+- **Settings → Integrations → Unpaywall email** sends the address only to [Unpaywall](https://data.unpaywall.org/products/api) with up to five public paper DOIs. Leave blank to skip. Refreshing clears the address. Zotero-only searches and exports omit it.
 - Expanded discovery checks OpenAIRE links for DOIs and screens Semantic Scholar recommendations when a paper DOI is available. Optional `OPENALEX_API_KEY` and `S2_API_KEY` environment variables supply the respective API keys.
 - **Ask** ranks passages from original paper candidates and possible reuse studies, plus related studies for questions about limitations. Local semantic search combines BM25 with Model2Vec and falls back to keywords on failure. First use downloads `minishlab/potion-base-8M`. Choose an answer mode as described above. Check citations yourself. A valid citation number does not guarantee a supported claim.
 

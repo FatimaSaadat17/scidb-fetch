@@ -3,6 +3,9 @@ import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   SlidersHorizontal,
+  ChevronDown,
+  Zap,
+  Layers,
   Settings as Gear,
   Sparkles,
   BookOpen,
@@ -81,65 +84,64 @@ function Dialog({ title, close, children }) {
 }
 function SearchOptions({ opt, set, open, busy }) {
   return (
-    <fieldset
-      className="discovery"
+    <div
+      className="filter-reveal"
       id="search-options"
-      hidden={!open}
-      disabled={busy}
+      data-open={open}
+      inert={!open}
     >
-      <label>
-        Alternate dataset name
-        <input
-          type="text"
-          value={opt.alias || ""}
-          placeholder="e.g. RCLD"
-          maxLength={80}
-          onChange={(e) => set({ ...opt, alias: e.target.value })}
-        />
-      </label>
-      {!opt.private && (
-        <>
+      <div>
+        <fieldset className="discovery" disabled={busy || !open}>
           <label>
-            Search depth
-            <select
-              value={opt.expanded ? "deep" : "quick"}
-              onChange={(e) =>
-                set({ ...opt, expanded: e.target.value === "deep" })
-              }
-            >
-              <option value="deep">Deep · up to 12 full texts</option>
-              <option value="quick">Quick · up to 4 full texts</option>
-            </select>
-          </label>
-          <label>
-            Unpaywall email
+            Alternate dataset name
             <input
-              type="email"
-              autoComplete="off"
-              placeholder="Optional"
-              value={opt.email || ""}
-              onChange={(e) => set({ ...opt, email: e.target.value })}
+              type="text"
+              value={opt.alias || ""}
+              placeholder="e.g. RCLD"
+              maxLength={80}
+              onChange={(e) => set({ ...opt, alias: e.target.value })}
             />
           </label>
-        </>
-      )}
-      <small>
-        {opt.private
-          ? "Only your Zotero library is searched."
-          : "Search checks research indexes. Adding an email shares it with Unpaywall to find free copies."}{" "}
-        Model selection only affects Ask.
-      </small>
-      <button
-        type="button"
-        onClick={() => set({ ...opt, alias: "", email: "", expanded: true })}
-      >
-        Reset
-      </button>
-    </fieldset>
+          {!opt.private && (
+            <div role="radiogroup" aria-label="Search depth">
+              Search depth
+              <div className="depth" data-deep={opt.expanded}>
+                {["Quick", "Deep"].map((name, i) => (
+                  <label key={name}>
+                    <input
+                      type="radio"
+                      name="depth"
+                      checked={opt.expanded === Boolean(i)}
+                      onChange={() => set({ ...opt, expanded: Boolean(i) })}
+                    />
+                    {i ? <Layers /> : <Zap />}
+                    {name}
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+          <small aria-live="polite" key={String(opt.expanded)}>
+            {opt.private
+              ? "Only your Zotero library is searched."
+              : opt.expanded
+                ? "Follow extra citations and check up to 12 full texts."
+                : "Check up to 4 full texts for a faster search."}
+          </small>
+          <button
+            type="button"
+            onClick={() => set({ ...opt, alias: "", expanded: true })}
+          >
+            Reset
+          </button>
+        </fieldset>
+      </div>
+    </div>
   );
 }
 
 function Settings({ opt, set, enabled, ai, busy }) {
+  const [invalidEmail, setInvalidEmail] = useState(false);
   function field(key, title, type = "text") {
     return (
       <label>
@@ -163,6 +165,28 @@ function Settings({ opt, set, enabled, ai, busy }) {
     <div className="settings">
       <p className="kicker">Ask model</p>
       <Connection ai={ai} ragflow={opt.ragflow} busy={busy} />
+      <p className="kicker">Integrations</p>
+      <label className="unpaywall">
+        Unpaywall email (optional)
+        <input
+          type="email"
+          autoComplete="off"
+          placeholder="you@university.edu"
+          defaultValue={opt.email || ""}
+          aria-describedby="unpaywall-help"
+          aria-invalid={invalidEmail}
+          onChange={({ target }) => {
+            const valid = target.validity.valid;
+            setInvalidEmail(!valid);
+            set({ ...opt, email: valid ? target.value.trim() : "" });
+          }}
+        />
+      </label>
+      <small id="unpaywall-help">
+        {invalidEmail
+          ? "Enter a valid email or clear this field. Unpaywall is off."
+          : "Find free copies of papers. Public searches share this email with Unpaywall. Refresh the page to clear it."}
+      </small>
       <p className="kicker">Zotero</p>
       <select
         aria-label="Library"
@@ -569,9 +593,6 @@ function App() {
             )}
             <form
               className="search"
-              onInvalid={(e) => {
-                if (e.target.type === "email") toggleFilters(true);
-              }}
               onSubmit={(e) => {
                 e.preventDefault();
                 find(query);
@@ -605,16 +626,12 @@ function App() {
                   className="search-options"
                   aria-controls="search-options"
                   aria-expanded={filters}
-                  data-active={
-                    !!(
-                      opt.alias ||
-                      (!opt.private && (opt.email || !opt.expanded))
-                    )
-                  }
+                  data-active={!!(opt.alias || (!opt.private && !opt.expanded))}
                   onClick={() => toggleFilters(!filters)}
                 >
                   <SlidersHorizontal />
                   <span>Search options</span>
+                  <ChevronDown aria-hidden="true" />
                 </button>
               </div>
               {upload && !paper ? (

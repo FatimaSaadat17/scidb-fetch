@@ -7,6 +7,8 @@ import {
   Cloud,
   RefreshCw,
   LogOut,
+  ArrowUpRight,
+  LoaderCircle,
 } from "lucide-react";
 import React, { useState, useRef, useEffect } from "react";
 
@@ -214,6 +216,31 @@ export function Connection({ ai, ragflow, busy = false }) {
       document.removeEventListener("focusin", outside);
     };
   }, [open]);
+  function navigate(e) {
+    if (e.key === "Escape" && open) {
+      e.preventDefault();
+      close();
+      return;
+    }
+    if (locked || !["ArrowDown", "ArrowUp"].includes(e.key)) return;
+    e.preventDefault();
+    const forward = e.key === "ArrowDown";
+    if (!open) setOpen(true);
+    requestAnimationFrame(() => {
+      const items = [
+        ...(box.current?.querySelectorAll(".model-menu button") || []),
+      ];
+      if (!items.length) return;
+      const index = items.indexOf(document.activeElement);
+      const next =
+        index < 0
+          ? forward
+            ? 0
+            : items.length - 1
+          : (index + (forward ? 1 : -1) + items.length) % items.length;
+      items[next].focus();
+    });
+  }
   function close() {
     setOpen(false);
     trigger.current?.focus();
@@ -255,16 +282,7 @@ export function Connection({ ai, ragflow, busy = false }) {
   }
   return (
     <div className="connect">
-      <div
-        ref={box}
-        className="model-picker"
-        onKeyDown={(e) => {
-          if (open && e.key === "Escape") {
-            e.preventDefault();
-            close();
-          }
-        }}
-      >
+      <div ref={box} className="model-picker" onKeyDown={navigate}>
         <button
           type="button"
           className="model-trigger"
@@ -316,8 +334,8 @@ export function Connection({ ai, ragflow, busy = false }) {
       {ai.error && <small role="alert">{ai.error}</small>}
       {ai.provider === "plan" &&
         (ai.connected ? (
-          <small>
-            ChatGPT plan ·{" "}
+          <small className="plan-connected" role="status">
+            <Check /> Connected ·{" "}
             <a
               href="https://chatgpt.com/settings/usage"
               target="_blank"
@@ -326,24 +344,30 @@ export function Connection({ ai, ragflow, busy = false }) {
               Manage usage ↗
             </a>
           </small>
-        ) : ai.pending ? (
-          <div role="status">
-            Finish sign-in on OpenAI’s website.
-            {ai.phase === "pending" && (
-              <button type="button" onClick={ai.disconnect}>
-                Cancel
-              </button>
+        ) : (
+          <div className="plan-login">
+            {ai.pending ? (
+              <div role="status">
+                <LoaderCircle className="spin" />
+                <span>Finish signing in on OpenAI’s site.</span>
+                {ai.phase === "pending" && (
+                  <button type="button" onClick={ai.disconnect}>
+                    Cancel
+                  </button>
+                )}
+              </div>
+            ) : (
+              <>
+                <button type="button" disabled={busy} onClick={ai.connect}>
+                  <Sparkles /> Sign in with ChatGPT <ArrowUpRight />
+                </button>
+                <small>
+                  Use your plan for up to 30 minutes. You’ll confirm before
+                  sharing excerpts.
+                </small>
+              </>
             )}
           </div>
-        ) : (
-          <button
-            type="button"
-            className="primary chatgpt"
-            disabled={busy}
-            onClick={ai.connect}
-          >
-            Continue with ChatGPT
-          </button>
         ))}
       {["key", "claude"].includes(ai.provider) && (
         <small>Paid API · Enter a key for each question.</small>
