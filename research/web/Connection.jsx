@@ -1,3 +1,4 @@
+import { loginWindow } from "./LoginWindow";
 import {
   Check,
   ChevronDown,
@@ -10,7 +11,7 @@ import {
   ArrowUpRight,
   LoaderCircle,
 } from "lucide-react";
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useLayoutEffect } from "react";
 
 async function request(action, session = "") {
   const res = await fetch("/api/ai/" + action, {
@@ -37,6 +38,8 @@ export function useConnection() {
     [models, choices] = useState([]),
     [model, select] = useState("");
   const [provider, setProvider] = useState("");
+  const autoQwen = useRef(true);
+  const [hasDefault, setDefault] = useState(false);
   const [qwen, setQwen] = useState("");
   const [ragflow, setRagflow] = useState(false);
   useEffect(() => {
@@ -49,6 +52,8 @@ export function useConnection() {
       .then((res) => res.json())
       .then((data) => {
         if (!active) return;
+        autoQwen.current = data.auto_qwen !== false;
+        setDefault(!!data.has_default);
         setQwen(data.qwen || "");
         setRagflow(!!data.ragflow);
         setProvider(data.qwen ? "qwen" : "excerpts");
@@ -143,10 +148,9 @@ export function useConnection() {
     fail("");
     let popup;
     try {
-      popup = window.open("about:blank", "_blank");
+      popup = loginWindow();
       if (!popup)
         throw Error("Allow a pop-up for this local dashboard to continue.");
-      popup.opener = null;
       let data = await request("start");
       popup.location.replace(data.url);
       const id = data.session;
@@ -181,6 +185,19 @@ export function useConnection() {
     connect,
     provider,
     qwen,
+    hasDefault,
+    useInstalled(name) {
+      setDefault(true);
+      fail("");
+      if (autoQwen.current) {
+        setQwen(name);
+        setProvider("qwen");
+        return;
+      }
+      setInstalled((old) => [...new Set([name, ...old])]);
+      setLocal(name);
+      setProvider("ollama");
+    },
     ragflow,
     choose,
     installed,
@@ -199,10 +216,28 @@ export function useConnection() {
   };
 }
 
-export function Connection({ ai, ragflow, busy = false }) {
+export function Connection({
+  ai,
+  ragflow,
+  busy = false,
+  compact = false,
+  setup,
+}) {
   const [open, setOpen] = useState(false);
   const box = useRef(null);
   const trigger = useRef(null);
+  useLayoutEffect(() => {
+    if (!open) return;
+    const menu = box.current.querySelector(".model-menu");
+    if (!menu) return;
+    const rect = trigger.current.getBoundingClientRect();
+    const below = window.innerHeight - rect.bottom - 14;
+    const above = rect.top - 14;
+    const up = below < menu.offsetHeight && above > below;
+    menu.classList.toggle("opens-up", up);
+    menu.style.maxHeight =
+      Math.max(120, Math.min(435, up ? above : below)) + "px";
+  }, [open]);
   const locked = busy || ai.pending || ai.loading || !ai.provider;
   useEffect(() => {
     if (!open) return;
@@ -247,6 +282,9 @@ export function Connection({ ai, ragflow, busy = false }) {
   }
   const modes = [
     ...(ai.qwen ? [["qwen", "Qwen", ai.qwen + " · Local", Cpu]] : []),
+    ...(!ai.hasDefault
+      ? [["setup", "Set up Qwen", "Local · Qwen 3.5 4B", Cpu]]
+      : []),
     ["plan", "ChatGPT", "Sign in with your plan", Sparkles],
     ["claude", "Claude Sonnet 4.6", "Anthropic API key · Paid", Cloud],
     ["key", "GPT-4.1 mini", "OpenAI API key · Paid", Cloud],
@@ -293,7 +331,10 @@ export function Connection({ ai, ragflow, busy = false }) {
           onClick={() => setOpen(!open)}
         >
           <Icon />
-          <span>{label || "Checking models…"}</span>
+          <span>
+            {compact && "Ask · "}
+            {label || "Checking models…"}
+          </span>
           <ChevronDown />
         </button>
         {open && !locked && (
@@ -324,13 +365,23 @@ export function Connection({ ai, ragflow, busy = false }) {
             ) : (
               modes.map(([id, title, hint, Glyph]) =>
                 option(id, title, hint, Glyph, ai.provider === id, () =>
-                  ai.choose(id),
+                  id === "setup" ? setup() : ai.choose(id),
                 ),
               )
             )}
           </div>
         )}
       </div>
+      {!compact && (
+        <ModelDetails ai={ai} ragflow={ragflow} busy={busy} setup={setup} />
+      )}
+    </div>
+  );
+}
+
+export function ModelDetails({ ai, ragflow, busy, setup }) {
+  return (
+    <div className="model-details">
       {ai.error && <small role="alert">{ai.error}</small>}
       {ai.provider === "plan" &&
         (ai.connected ? (
@@ -390,6 +441,9 @@ export function Connection({ ai, ragflow, busy = false }) {
           ) : (
             !ai.error && <small>Install a chat model in Ollama.</small>
           )}
+          <button type="button" disabled={busy || ai.loading} onClick={setup}>
+            Qwen setup
+          </button>
           <button
             type="button"
             aria-label="Refresh model list"

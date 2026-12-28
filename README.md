@@ -21,6 +21,7 @@ resume interrupted transfers and extract archives from Python or the command lin
 
 - [Install the downloader](#install) from PyPI for Python 3.12 or newer.
 - [Try the research dashboard](#research-dashboard-preview) from this repository to find papers by dataset or PDF.
+- [Test the Electron app on macOS](desktop/README.md) with a bundled Python backend.
 - [Try Zenodo locally or in Colab](#try-zenodo) — download a small PDF before trying a large dataset.
 - [On your Mac](#download-on-your-mac) — use Terminal to save files locally.
 - [In Google Drive](#download-to-google-drive-with-colab) — use a Colab notebook to download directly to Drive.

@@ -1,3 +1,4 @@
+import { loginWindow } from "./LoginWindow";
 import React, { useEffect, useRef, useState } from "react";
 import { Check, ArrowUpRight, Plus } from "lucide-react";
 
@@ -56,11 +57,10 @@ export function useZotero() {
   async function connect() {
     fail("");
     phaseTo("starting");
-    const popup = window.open("about:blank", "_blank");
+    const popup = loginWindow();
     let id;
     try {
       if (!popup) throw Error("Allow pop-ups to sign in to Zotero.");
-      popup.opener = null;
       const start = await send("start");
       id = start.session;
       session.current = id;

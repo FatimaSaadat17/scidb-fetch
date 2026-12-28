@@ -33,7 +33,7 @@ Check the optional **Paper DOI** separately. With this field filled, the dashboa
 
 ## Choose how Ask answers
 
-Dataset search checks scholarly indexes and available text without sending your query to GPT or Qwen. In **Ask** or **Settings**, click the current model name to choose how to answer questions about retrieved evidence. Your choice applies in both places. If you are signed in with ChatGPT, choose **Disconnect** before switching.
+Dataset search checks scholarly indexes and available text without sending your query to GPT or Qwen. In the dataset search bar or **Ask**, click the current model name to choose how to answer questions about retrieved evidence. Your choice applies in both places. If you are signed in with ChatGPT, choose **Disconnect** before switching.
 
 | Mode | When to use it |
 | --- | --- |
@@ -52,7 +52,9 @@ Ask shows the available evidence without retrying through a different provider.
 
 The Python server checks [Ollama's model list](https://docs.ollama.com/api/tags)
 on port 11434. It prefers `qwen3.5:4b` and recognizes several other small Qwen
-models. It does not install weights. To pick a particular installed model, set
+models. If Qwen is missing, select **Set up local AI with Qwen** under the search bar or choose **Set up Qwen** in the model picker. Install and open [Ollama](https://ollama.com/download) if prompted and choose **Check again**. Select **Download Qwen** to start the [Ollama download](https://docs.ollama.com/api/pull). Allow about 4 GB for the model. Progress is shown per layer. When installation is verified, choose **Use Qwen in Ask**. Select **Source excerpts** to work without a download.
+
+For semantic passage matching, open **Search options** and enable **Semantic passage search for Ask**. This uses a separate embedding model downloaded on first use. To pick a particular installed Qwen model, set
 `SCIDB_QWEN_MODEL` before launch. An empty value disables automatic selection.
 
 ```sh

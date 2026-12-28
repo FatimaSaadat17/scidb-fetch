@@ -10,11 +10,21 @@ from requests import RequestException
 from flask import Flask, request, abort, Response
 from werkzeug.exceptions import HTTPException
 
-from . import chatgpt, claude, documents, engine, hybrid, ragflow, zotero
+from . import (
+    chatgpt,
+    claude,
+    documents,
+    engine,
+    hybrid,
+    qwen as qwen_setup,
+    ragflow,
+    zotero,
+)
 
 app = Flask(__name__)
 app.register_blueprint(chatgpt.routes)
 app.register_blueprint(zotero.routes)
+app.register_blueprint(qwen_setup.routes)
 app.config.update(
     MAX_CONTENT_LENGTH=21_000_000, TRUSTED_HOSTS=["localhost", "127.0.0.1"]
 )
@@ -63,10 +73,17 @@ def home():
 @app.get("/api/options")
 def options():
     try:
-        qwen = engine.default_qwen(engine.local_models())
+        installed = engine.local_models()
+        qwen = engine.default_qwen(installed)
     except (RequestException, ValueError, TypeError, KeyError, AttributeError):
+        installed = []
         qwen = ""
-    return {"ragflow": ragflow.configured(), "qwen": qwen}
+    return {
+        "ragflow": ragflow.configured(),
+        "qwen": qwen,
+        "has_default": qwen_setup.MODEL in installed,
+        "auto_qwen": bool(engine.default_qwen([qwen_setup.MODEL])),
+    }
 
 
 @app.get("/api/ollama/models")

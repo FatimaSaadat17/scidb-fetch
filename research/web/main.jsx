@@ -26,7 +26,8 @@ import { Butterfly, Border, Flight } from "./Art";
 import "@fontsource/instrument-serif/latin-400.css";
 import "@fontsource/instrument-serif/latin-400-italic.css";
 import "./style.css";
-import { Connection, useConnection } from "./Connection";
+import { QwenSetup } from "./QwenSetup";
+import { Connection, ModelDetails, useConnection } from "./Connection";
 import { ReadingList, useReadingList } from "./ReadingList";
 
 async function api(path, fields, session, key) {
@@ -121,6 +122,14 @@ function SearchOptions({ opt, set, open, busy }) {
               ))}
             </div>
           </div>
+          <label className="semantic">
+            <input
+              type="checkbox"
+              checked={!!opt.hybrid}
+              onChange={(e) => set({ ...opt, hybrid: e.target.checked })}
+            />
+            Semantic passage search for Ask (downloads a model on first use)
+          </label>
           <small aria-live="polite" key={String(opt.expanded)}>
             {opt.expanded
               ? "Follow extra citations and check up to 12 full texts."
@@ -128,7 +137,9 @@ function SearchOptions({ opt, set, open, busy }) {
           </small>
           <button
             type="button"
-            onClick={() => set({ ...opt, alias: "", expanded: true })}
+            onClick={() =>
+              set({ ...opt, alias: "", expanded: true, hybrid: false })
+            }
           >
             Reset
           </button>
@@ -138,7 +149,7 @@ function SearchOptions({ opt, set, open, busy }) {
   );
 }
 
-function Settings({ z, opt, set, enabled, ai, busy }) {
+function Settings({ z, opt, set, enabled }) {
   const [invalidEmail, setInvalidEmail] = useState(false);
   function field(key, title, type = "text") {
     return (
@@ -161,8 +172,6 @@ function Settings({ z, opt, set, enabled, ai, busy }) {
   }
   return (
     <div className="settings">
-      <p className="kicker">Ask model</p>
-      <Connection ai={ai} ragflow={opt.ragflow} busy={busy} />
       <p className="kicker">Integrations</p>
       <label className="unpaywall">
         Unpaywall email (optional)
@@ -186,13 +195,6 @@ function Settings({ z, opt, set, enabled, ai, busy }) {
           : "Find free copies of papers. Public searches share this email with Unpaywall. Refresh the page to clear it."}
       </small>
       <ZoteroSettings z={z} />
-      <p className="kicker">Ask the evidence</p>
-      {field(
-        "hybrid",
-        "Local semantic search (downloads model on first use)",
-        "checkbox",
-      )}
-
       {enabled ? (
         field(
           "ragflow",
@@ -349,6 +351,7 @@ function App() {
     [answers, answer] = useState(null);
   const z = useZotero();
   const ai = useConnection();
+  const setup = () => show("Set up Qwen");
   const panel = useRef();
   const keyInput = useRef();
   const isClaude = ai.provider === "claude";
@@ -539,8 +542,10 @@ function App() {
       </header>
       <main>
         <section className={"hero " + (result ? "compact" : "")}>
-          <Border />
-          <Border right />
+          <div className="hero-art">
+            <Border />
+            <Border right />
+          </div>
           <div className="center">
             {!result && (
               <>
@@ -591,7 +596,7 @@ function App() {
                   className="search-options"
                   aria-controls="search-options"
                   aria-expanded={filters}
-                  data-active={!!(opt.alias || !opt.expanded)}
+                  data-active={!!(opt.alias || !opt.expanded || opt.hybrid)}
                   onClick={() => toggleFilters(!filters)}
                 >
                   <SlidersHorizontal />
@@ -684,10 +689,31 @@ function App() {
                       value={query}
                       onChange={(e) => type(e.target.value)}
                     />
+                    <Connection ai={ai} busy={!!busy} compact setup={setup} />
                     <button className="primary" disabled={!!busy}>
                       Find papers <ArrowRight />
                     </button>
                   </div>
+                </>
+              )}
+              {(!upload || paper) && (
+                <>
+                  <ModelDetails
+                    ai={ai}
+                    busy={!!busy}
+                    ragflow={opt.ragflow}
+                    setup={setup}
+                  />
+                  {!ai.qwen && !ai.hasDefault && ai.provider === "excerpts" && (
+                    <button
+                      type="button"
+                      className="setup-local"
+                      disabled={!!busy}
+                      onClick={setup}
+                    >
+                      <Sparkles /> Set up local AI with Qwen
+                    </button>
+                  )}
                 </>
               )}
               <SearchOptions opt={opt} set={set} busy={!!busy} open={filters} />
@@ -789,7 +815,12 @@ function App() {
                       {otherStudies.length} related with unverified use
                     </small>
                   </div>
-                  <Connection ai={ai} ragflow={opt.ragflow} busy={!!busy} />
+                  <Connection
+                    ai={ai}
+                    ragflow={opt.ragflow}
+                    busy={!!busy}
+                    setup={setup}
+                  />
                 </div>
                 {noText ? (
                   <>
@@ -1064,7 +1095,9 @@ function App() {
       </main>
       {modal && (
         <Dialog title={modal} close={() => show("")}>
-          {modal === "Ask with API key" ? (
+          {modal === "Set up Qwen" ? (
+            <QwenSetup ai={ai} close={() => show("")} />
+          ) : modal === "Ask with API key" ? (
             <>
               <p>{question}</p>
               <p>
@@ -1109,14 +1142,7 @@ function App() {
           ) : modal === "Saved" ? (
             <ReadingList list={list} z={z} />
           ) : modal === "Settings" ? (
-            <Settings
-              z={z}
-              busy={!!busy}
-              ai={ai}
-              opt={opt}
-              set={set}
-              enabled={ai.ragflow}
-            />
+            <Settings z={z} opt={opt} set={set} enabled={ai.ragflow} />
           ) : (
             <>
               <h3>Start with a dataset</h3>
@@ -1149,9 +1175,11 @@ function App() {
             </>
           )}
 
-          <button className="primary" onClick={() => show("")}>
-            {modal === "Ask with API key" ? "Cancel" : "Done"}
-          </button>
+          {modal !== "Set up Qwen" && (
+            <button className="primary" onClick={() => show("")}>
+              {modal === "Ask with API key" ? "Cancel" : "Done"}
+            </button>
+          )}
         </Dialog>
       )}
     </>
